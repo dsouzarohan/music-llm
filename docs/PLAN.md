@@ -1,7 +1,24 @@
 # Plan: Phase 2, Modern block and small rebaseline
 
 **Story status: in progress** (started 2026-11-08). Branch `feat/phase-2-modern-block`, shipped as
-one PR. Phase 1's plan is in git history (PRs #2–#4).
+one PR (#5). Phase 1's plan is in git history (PRs #2–#4).
+
+## Next up: launch T6 on Lightning
+
+Everything is ready; this is the first thing to do when work resumes. The corpus is rebuilt on the
+Studio (val set `e8bb9ed32ff1`, 52.7M train tokens; Decision 15), the configs and queue exist, and
+the Studio is idle. About 1h45m of A100 time, roughly $5.
+
+```bash
+scripts/lightning.sh switch A100_80GB                                   # ~1–9 min
+BRANCH=feat/phase-2-modern-block scripts/lightning.sh setup --verify    # GPU, tests, corpus counts
+scripts/lightning.sh queue configs/queues/t6-equal-compute.txt          # reference ~8 min, 30M ~50 min, 186M ~40 min
+scripts/lightning.sh logs 40                                            # check in
+scripts/lightning.sh switch CPU                                         # when the queue is done
+```
+
+Then: record the runs (T6 and T2 boxes, a journal entry), the architecture journal entry,
+`scaling.md` and `ROADMAP.md`, and squash-merge #5.
 
 **Story:** bring the model up to current practice and find out whether model size or data is
 the bottleneck. After this phase:
