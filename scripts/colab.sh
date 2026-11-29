@@ -80,7 +80,7 @@ case "$cmd" in
   train)
     config="${1:?usage: scripts/colab.sh train <config.toml> [train.py flags]}"
     shift
-    flags=$(printf ' %q' "$@")
+    flags=""; if [[ $# -gt 0 ]]; then flags=$(printf ' %q' "$@"); fi
     # -u unbuffers stdout so the log fills live
     launch "python -u -m src.utils.train --config $config --data_root $LOCAL_DATA --runs_dir $LOCAL_RUNS $flags"
     ;;

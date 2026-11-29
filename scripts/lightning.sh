@@ -100,7 +100,7 @@ case "$cmd" in
     fi
     ;;
   build)
-    flags=$(printf ' %q' "$@")
+    flags=""; if [[ $# -gt 0 ]]; then flags=$(printf ' %q' "$@"); fi
     # RESUME and JOBS pass through to build-corpus.sh (JOBS defaults to the Studio's CPU count)
     launch "env PYTHON=$PY RESUME=${RESUME:-0} ${JOBS:+JOBS=$JOBS} scripts/build-corpus.sh$flags"
     ;;
@@ -119,7 +119,7 @@ case "$cmd" in
   train)
     config="${1:?usage: scripts/lightning.sh train <config.toml> [train.py flags]}"
     shift
-    flags=$(printf ' %q' "$@")
+    flags=""; if [[ $# -gt 0 ]]; then flags=$(printf ' %q' "$@"); fi
     launch "$PY -u -m src.utils.train --config $config --data_root $DATA --runs_dir $RUNS $flags"
     ;;
   queue)
