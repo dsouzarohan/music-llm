@@ -5,7 +5,7 @@
 #   scripts/lightning.sh switch <machine>         move the Studio to another machine (CPU, A100_80GB, ...)
 #   scripts/lightning.sh setup [--verify]         wait for SSH and the disk restore, update the repo to BRANCH,
 #                                                 install deps, check GPU and corpus; --verify also runs the gate
-#   scripts/lightning.sh corpus <tokenized.zip>   one-time: upload a zip of Drive's tokenized/ and unpack it
+#   scripts/lightning.sh build [flags]            rebuild the corpus from ~/data/music, detached (scripts/build-corpus.sh)
 #   scripts/lightning.sh push <local dir>...      copy local folders into ~/data/<name> on the Studio (tar over SSH)
 #   scripts/lightning.sh train <config> [flags]   launch train.py detached; runs in ~/data/runs
 #   scripts/lightning.sh queue <queue file>...    run queue files in order (scripts/queue.sh) detached
@@ -75,7 +75,7 @@ case "$cmd" in
     wait_ssh
     echo "== repo ($BRANCH)"
     remote 120 "if [ -d $REPO/.git ]; then cd $REPO && git fetch -q origin && git checkout -q $BRANCH && git reset -q --hard origin/$BRANCH; \
-      else git clone -q -b $BRANCH $REPO_URL $REPO; fi && cd $REPO && git log --oneline -1"
+      else git clone -q -b $BRANCH $REPO_URL $REPO; fi && mkdir -p $DATA && ln -sfn $DATA $REPO/data && cd $REPO && git log --oneline -1"
     # After a start or switch the persistent disk restores files in the background; a half-restored .venv fails imports
     echo "== waiting for the disk restore"
     remote 900 "cd $REPO && [ ! -d .venv ] || until $PY -c 'import torch, miditok' 2>/dev/null; do \
@@ -87,7 +87,7 @@ case "$cmd" in
       $PY -c 'import torch; print(\"torch\", torch.__version__, \"cuda\", torch.cuda.is_available())'"
     echo "== corpus"
     remote 600 "count() { find $DATA/tokenized/\$1 -name '*.json' 2>/dev/null | wc -l; }; \
-      [ -d $DATA/tokenized ] || { echo 'no corpus in $DATA/tokenized: run scripts/lightning.sh corpus <zip>'; exit 0; }; \
+      [ -d $DATA/tokenized ] || { echo 'no corpus in $DATA/tokenized: run scripts/lightning.sh build'; exit 0; }; \
       for _ in \$(seq 20); do t=\$(count train-aug); v=\$(count val); \
         [ \$t -ge $TRAIN_FILES ] && [ \$v -ge $VAL_FILES ] && break; echo \"  restoring: \$t train / \$v val\"; sleep 30; done; \
       echo \"\$t train (expect $TRAIN_FILES) / \$v val (expect $VAL_FILES) files, tokenizer: \$(ls $DATA/tokenized/config 2>/dev/null | tr '\n' ' ')\""
@@ -96,14 +96,9 @@ case "$cmd" in
       remote 900 "cd $REPO && scripts/verify.sh -q 2>&1 | tail -3"
     fi
     ;;
-  corpus)
-    zip="${1:?usage: scripts/lightning.sh corpus <tokenized.zip> (Drive web: download data/tokenized)}"
-    wait_ssh
-    remote 30 "mkdir -p $DATA/upload"
-    scp "${SSH_OPTS[@]}" "$zip" "$SSH_HOST:$DATA/upload/tokenized.zip"
-    # Drive's zips hold the tokenized/ folder at their root
-    remote 1800 "cd $DATA && unzip -q -o upload/tokenized.zip -d . && rm upload/tokenized.zip && \
-      echo \$(find tokenized/train-aug -name '*.json' | wc -l) train / \$(find tokenized/val -name '*.json' | wc -l) val files"
+  build)
+    flags=$(printf ' %q' "$@")
+    launch "env PYTHON=$PY scripts/build-corpus.sh$flags"
     ;;
   push)
     [[ $# -ge 1 ]] || { echo "usage: scripts/lightning.sh push <local dir>..." >&2; exit 2; }
