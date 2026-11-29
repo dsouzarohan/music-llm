@@ -38,7 +38,7 @@ order.
     raises TypeError.
 13. **Log block indented inside the `for part` loop** (`midi_extractor.py:235-248`). It logs one
     row per part, and can log `no_guitar_tracks_error` before a later guitar part is found.
-14. **Resume checks the wrong status.** It looks for `"no_guitar_tracks"`, but the code writes
+14. **Fixed** (PR #5, Phase 2: `DONE_STATUSES`). **Resume checks the wrong status.** It looks for `"no_guitar_tracks"`, but the code writes
     `"no_guitar_tracks_error"`, so no-guitar songs are retried on every resume.
 15. **Output filename collisions** when two parts share a `partName`.
 16. **Zero-token files** remain in the training set (7 train files and 1 val file in the local
@@ -85,3 +85,8 @@ order.
     wall", and region shares understated. Now `device_kernel_time` sums device-side,
     non-annotation events only. The 2026-11-08 baseline's 38% attention share and 32% busy came
     from the old code.
+28. **Fixed** (PR #5, Phase 2: `--song-timeout`, default 120 s). **music21 can hang forever on one
+    MIDI file** (`midi_extractor.py`, `process_song`). On 2026-11-29, three songs (Clapton *Tears in
+    Heaven.7*, Blondie *Dreaming*, Billy Joel *Pressure*) ran at 100% CPU for 55+ min, one growing to
+    16 GB, and stalled their whole artist batch. A SIGALRM timeout now logs them as `timeout_error`,
+    and resume skips them.
