@@ -82,7 +82,8 @@ scripts/verify.sh                         the gate: pytest, including an end-to-
 scripts/train.sh                          train from a config: scripts/train.sh <config.toml> [flags]
 scripts/smoke-train.sh                    configs/smoke.toml on a synthetic corpus
 scripts/colab.sh                          Colab session over SSH: new/setup/train/queue/logs/status/fetch/pull/ssh/stop
-scripts/lightning.sh                      Lightning Studio over SSH: start/switch/setup/corpus/train/queue/logs/status/fetch/ssh/stop
+scripts/build-corpus.sh                   rebuild the corpus from data/music: extract (parallel) -> tokenize (destructive)
+scripts/lightning.sh                      Lightning Studio over SSH: start/switch/setup/build/push/train/queue/logs/status/fetch/ssh/stop
 scripts/sync-runs.sh                      copy run and log folders to Drive every N s while a job runs
 scripts/queue.sh                          run a queue file (configs/queues/*.txt): python -m commands in order
 .github/workflows/verify.yml              CI: setup.sh + verify.sh on ubuntu
@@ -110,11 +111,11 @@ scripts/lightning.sh train configs/t6-30m-equal-compute.toml
 scripts/smoke-train.sh --data_root data --vocab_size 3000
 ```
 
-`tokenizer.py` and `midi_extractor.py` are **destructive**:
+`tokenizer.py`, `midi_extractor.py` and `scripts/build-corpus.sh` are **destructive**:
 
 - `tokenizer.py` deletes `data/splits`, `train-midi`, `val-midi`, `augmented` and `tokenized`
-  at import time.
-- The tokenizer's split is unseeded, so a rerun produces a different split.
+  at import time. Its split is seeded (`--seed`, default 0).
+- `build-corpus.sh` also deletes `data/midi` and the extraction log before rebuilding.
 
 Don't run either one unless the task is explicitly to regenerate data.
 
@@ -146,13 +147,15 @@ scripts/smoke-train.sh           # just the tiny training run, output to the ter
 
 ## Data
 
-`data/` is gitignored. The canonical corpus lives on Google Drive at
-`MyDrive/Projects/music-llm/data`, and that is the only copy the pipeline updates. It holds:
+`data/` is gitignored. The canonical corpus lives on the **Lightning Studio** at
+`/teamspace/studios/this_studio/data`, built there from raw Lakh MIDI Clean (`data/music/`,
+`data/lists/`) by `scripts/build-corpus.sh` (`scripts/lightning.sh build`). Each build records how
+it was made in `data/tokenized/config/corpus.json`. The settings are 147 listed artists, vocab 3500
+and seed 0.
 
-- 143 artists
-- 8,410 guitar MIDIs
-- about 49M training tokens
-- vocab 3500
+Google Drive (`MyDrive/Projects/music-llm/data`) holds the earlier corpus: 143 artists, 8,410
+guitar MIDIs, ~49M training tokens, vocab 3500, with an unseeded split. Every result up to Phase 2
+T5 used it. Val losses from the two corpora aren't comparable, because their val sets differ.
 
 The local `data/` is a **frozen, stale snapshot** from before extraction moved to the VM:
 

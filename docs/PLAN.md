@@ -81,6 +81,11 @@ Made while planning (2026-11-08). Revisit here, not silently in code.
     Colab verbs plus `start`/`switch`), not a generic `remote.sh`: the Studio's disk is persistent,
     so it needs no Drive sync, and the Lightning CLI handles machine changes. The corpus comes over
     once as a zip downloaded from Drive's web UI (no Google credentials on the Studio).
+15. **The corpus is rebuilt on the Studio** (2026-11-29), not copied from Drive. Raw Lakh Clean
+    went up from the Mac (`lightning.sh push`), and `scripts/build-corpus.sh` rebuilds everything
+    from it on a CPU machine, with a seeded split and a `corpus.json` record. The Drive zip of 20k
+    small files never finished. The new split gives a new val set, so the T6 queue first reruns
+    T5 run 5 (~8 min) as the reference, and T6 compares against that, not against 2.323 or 3.498.
 
 ---
 
@@ -119,7 +124,7 @@ Back in Phase 2 (Decision 14).
   `~/.ssh/lightning_ed25519`, machine `A100_80GB` on demand.
 - `scripts/lightning.sh`: `start`/`switch`/`stop` through the Lightning CLI; `setup` waits for SSH and
   the background disk restore, resets the repo to `BRANCH`, runs `scripts/setup.sh`, checks the GPU and
-  the corpus counts (17,233 train, 3,365 val), and with `--verify` runs the gate; `corpus`, `train`,
+  the corpus counts against `corpus.json`, and with `--verify` runs the gate; `build`, `push`, `train`,
   `queue`, `logs`, `status`, `fetch`, `ssh` as in `colab.sh`.
 - `scripts/setup.sh` builds the venv on a uv-managed Python (the Studio's system Python lacks `Python.h`).
 - `docs/lightning.md`: setup, workflow and gotchas.
@@ -128,7 +133,7 @@ Back in Phase 2 (Decision 14).
 
 - [x] `lightning.sh setup --verify` on the Studio passes the gate. (A100 80GB: 138 passed,
       including the compiled smoke train; CPU machine: the same.)
-- [ ] The corpus is on the Studio and `setup` reports the full file counts.
+- [ ] The corpus is built on the Studio (`lightning.sh build`) and `setup` reports its file counts.
 - [ ] T6 runs through `lightning.sh queue` and records tokens/s and MFU on the A100 80GB. (This
       replaces re-running the old 186M config: no pre-T3 checkpoint or block is worth reproducing.)
 - [x] `docs/lightning.md` written; `AGENTS.md` "Where things run" updated.
@@ -236,11 +241,12 @@ Both runs use the full modern block, the T5 settings (dropout 0.1, batch 64, pea
 baseline's compute budget, ≈3.16e17 FLOPs by `metrics.flops_per_token` (Decision 13). Queue:
 `configs/queues/t6-equal-compute.txt`.
 
+- **Reference:** `configs/ablation-30m-5-modern.toml` again on the rebuilt corpus (Decision 15).
 - **Small, long:** `configs/t6-30m-equal-compute.toml`. 8L/512/8H, 22.8M params, 237 MFLOP/token,
   325 epochs × 2000 windows = 1.33B tokens, ~31 passes over the corpus. ~50 min at T5's 460k tok/s.
 - **Big, short:** `configs/t6-186m-equal-compute.toml`. 24L/768/12H, 144.4M params, 1,318
   MFLOP/token, 59 epochs = 242M tokens. ~40 min at ~100k tok/s.
-- Compare the two at equal FLOPs, and each with 3.498. Watch the 30M run's train/val gap: T5 already
+- Compare the two at equal FLOPs, and each with the reference run. Watch the 30M run's train/val gap: T5 already
   showed it widening at ~5 passes, so val loss may bottom out and rise, which would say data is the
   bottleneck. `best.pt` keeps the best epoch either way.
 - Sample both with `sample.py` (KV cache) and record grammar error rates.

@@ -28,12 +28,10 @@ SSH_HOST="${LIGHTNING_SSH:-s_01m8kdq98gexa97pk42y6w3vyz@ssh.lightning.ai}"
 REPO_URL="https://github.com/dsouzarohan/music-llm.git"
 HOME_DIR="/teamspace/studios/this_studio"
 REPO="$HOME_DIR/music-llm"
-DATA="$HOME_DIR/data"
+DATA="${STUDIO_DATA:-$HOME_DIR/data}"
 RUNS="$DATA/runs"
 LOGS="$DATA/logs"
 PY="$REPO/.venv/bin/python"
-TRAIN_FILES=17233
-VAL_FILES=3365
 
 STUDIO_ARGS=(--name "$STUDIO" --teamspace "$TEAMSPACE")
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 -o LogLevel=ERROR)
@@ -86,11 +84,15 @@ case "$cmd" in
     remote 60 "nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader 2>/dev/null || echo 'no GPU (CPU machine)'; \
       $PY -c 'import torch; print(\"torch\", torch.__version__, \"cuda\", torch.cuda.is_available())'"
     echo "== corpus"
-    remote 600 "count() { find $DATA/tokenized/\$1 -name '*.json' 2>/dev/null | wc -l; }; \
-      [ -d $DATA/tokenized ] || { echo 'no corpus in $DATA/tokenized: run scripts/lightning.sh build'; exit 0; }; \
+    # expected counts come from the build record, so a half-restored disk is waited for
+    remote 600 "rec=$DATA/tokenized/config/corpus.json; \
+      [ -f \$rec ] || { echo 'no corpus in $DATA/tokenized: run scripts/lightning.sh build'; exit 0; }; \
+      want() { $PY -c \"import json; print(json.load(open('\$rec'))['files']['\$1'])\"; }; \
+      wt=\$(want train_tokenized); wv=\$(want val_tokenized); \
+      count() { find $DATA/tokenized/\$1 -name '*.json' 2>/dev/null | wc -l; }; \
       for _ in \$(seq 20); do t=\$(count train-aug); v=\$(count val); \
-        [ \$t -ge $TRAIN_FILES ] && [ \$v -ge $VAL_FILES ] && break; echo \"  restoring: \$t train / \$v val\"; sleep 30; done; \
-      echo \"\$t train (expect $TRAIN_FILES) / \$v val (expect $VAL_FILES) files, tokenizer: \$(ls $DATA/tokenized/config 2>/dev/null | tr '\n' ' ')\""
+        [ \$t -ge \$wt ] && [ \$v -ge \$wv ] && break; echo \"  restoring: \$t/\$wt train, \$v/\$wv val\"; sleep 30; done; \
+      echo \"\$t train / \$v val files (record: \$wt / \$wv), built at \$($PY -c \"import json; print(json.load(open('\$rec'))['git_commit'][:7])\")\""
     if [[ "${1:-}" == "--verify" ]]; then
       echo "== scripts/verify.sh"
       remote 900 "cd $REPO && scripts/verify.sh -q 2>&1 | tail -3"

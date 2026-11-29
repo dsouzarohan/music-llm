@@ -22,8 +22,9 @@ attached to it. `scripts/lightning.sh` drives it from this Mac over SSH and the 
    is `LIGHTNING_SSH` in the script.
 3. Raw data: `scripts/lightning.sh push data/lists data/music` (Lakh Clean from the Mac, 820 MB,
    17,232 MIDIs, ~7 min as one tar stream over SSH).
-4. Corpus. On drive.google.com, download `Projects/music-llm/data/tokenized` (Drive zips it), then
-   `scripts/lightning.sh corpus ~/Downloads/tokenized-*.zip`. Drive stays the canonical copy.
+4. Corpus: `scripts/lightning.sh build` on the CPU machine. It runs `scripts/build-corpus.sh`
+   detached: guitar extraction in parallel artist batches, then split, augment, BPE and tokenize.
+   The record is `data/tokenized/config/corpus.json`; progress is in `data/logs/extract_batch_*.log`.
 
 ## Session workflow
 
@@ -47,6 +48,8 @@ Checkpoint retention keeps disk use small: `best.pt`, `last.pt` and `keep_last` 
   `apt` are gone after a switch (checked with marker files).
 - **The system Python has no `Python.h`**, so `torch.compile`'s Triton build fails. `scripts/setup.sh`
   builds the venv on a uv-managed Python, which ships the headers.
+- **Don't download `tokenized/` from Drive's web UI.** Zipping 20k small files never finished.
+  Rebuilding from the raw MIDIs on the Studio is faster.
 - **The repo is cloned over https**, pull only. Commit and push from the Mac.
 - **Parts of the CLI were down** on 2026-11-29 ("temporarily unavailable" for `studio list` and
   `auth whoami`), but `studio start/switch/stop` and SSH worked. Studios need `--name` and

@@ -29,7 +29,7 @@ order.
 
 8. **Train/val leakage.** The split is per track, so different guitar parts of one song land in
    both sets (`tokenizer.py:51-79`).
-9. **Unseeded split.** `tokenizer.py` deletes and rebuilds `splits/`, `train-midi/`,
+9. **Fixed for the split** (PR #5, Phase 2: `--seed`, sorted file list). **Unseeded split.** `tokenizer.py` deletes and rebuilds `splits/`, `train-midi/`,
    `val-midi/`, `augmented/` and `tokenized/` **at import time**, with an unseeded shuffle.
 10. **Fixed** (PR #4). **Val windows are random every epoch** (400 samples), so val loss is noisy.
 11. **Artists with commas in their names are dropped** by `csv.reader`
