@@ -5,7 +5,8 @@
 #   scripts/lightning.sh switch <machine>         move the Studio to another machine (CPU, A100_80GB, ...)
 #   scripts/lightning.sh setup [--verify]         wait for SSH and the disk restore, update the repo to BRANCH,
 #                                                 install deps, check GPU and corpus; --verify also runs the gate
-#   scripts/lightning.sh build [flags]            rebuild the corpus from ~/data/music, detached (scripts/build-corpus.sh)
+#   scripts/lightning.sh build [flags]            rebuild the corpus from ~/data/music, detached (scripts/build-corpus.sh;
+#                                                 RESUME=1 continues an interrupted extraction)
 #   scripts/lightning.sh push <local dir>...      copy local folders into ~/data/<name> on the Studio (tar over SSH)
 #   scripts/lightning.sh train <config> [flags]   launch train.py detached; runs in ~/data/runs
 #   scripts/lightning.sh queue <queue file>...    run queue files in order (scripts/queue.sh) detached
@@ -100,7 +101,8 @@ case "$cmd" in
     ;;
   build)
     flags=$(printf ' %q' "$@")
-    launch "env PYTHON=$PY scripts/build-corpus.sh$flags"
+    # RESUME and JOBS pass through to build-corpus.sh (JOBS defaults to the Studio's CPU count)
+    launch "env PYTHON=$PY RESUME=${RESUME:-0} ${JOBS:+JOBS=$JOBS} scripts/build-corpus.sh$flags"
     ;;
   push)
     [[ $# -ge 1 ]] || { echo "usage: scripts/lightning.sh push <local dir>..." >&2; exit 2; }
@@ -140,7 +142,7 @@ case "$cmd" in
     ssh -o LogLevel=ERROR "$SSH_HOST" "$@"
     ;;
   *)
-    sed -n '2,20p' "$0"
+    sed -n '2,21p' "$0"
     exit 1
     ;;
 esac
