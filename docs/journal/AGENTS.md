@@ -25,6 +25,9 @@ Relaxed doesn't mean vague. Whenever the session touched them, write down:
   context, and which block (old or modern pieces).
 - **Training numbers:** val loss and ppl (the best epoch, and the last if different), train loss,
   tokens trained on, and the hardware it ran on. A snippet of the raw training log is welcome.
+- **Which corpus:** the `val_set` id from the run's `config.json` (`data.val_set`, also printed at
+  the start of training). Say plainly when it differs from the runs you compare against: their val
+  losses aren't comparable then. Runs without a `data` field used the old Drive corpus.
 - **Inference numbers:** time per sample, sample length, and grammar error rate when sampling
   was done.
 - **Next steps:** a short list at the end.

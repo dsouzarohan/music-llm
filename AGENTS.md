@@ -173,8 +173,9 @@ as representative, and don't "fix" it to match Drive.
 - Conventional Commits. No `Co-Authored-By: Claude` trailer and no "Generated with Claude Code"
   line.
 - When a change affects training dynamics, put before/after `val_loss` and `ppl` in the
-  commit message, with the config used. Compare val losses only on the fixed val set
-  (post-T4 runs); earlier numbers used random val windows.
+  commit message, with the config used. Compare val losses only between runs with the same
+  `data.val_set` in their `config.json`. Runs before Phase 1 T4 used random val windows, and runs
+  without a `data` field used the old Drive corpus.
 - **Changes that invalidate checkpoints:** some architecture changes make old checkpoints
   unusable, for example init, activation, norm placement, or new parameters. Call that out
   explicitly. The owner resumes runs from `last.pt` and samples from `best.pt`, so they need to know.

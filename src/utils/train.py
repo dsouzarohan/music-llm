@@ -18,6 +18,7 @@ from src.model.model import MusicTransformer
 from src.utils.checkpoint import (CHECKPOINT_DIR, load_checkpoint, model_hyperparams, prune_snapshots,
                                   resolve_checkpoint, run_dir_of, save_checkpoint, snapshot_name)
 from src.utils.config import apply_config_file
+from src.utils.corpus import corpus_info, describe
 from src.utils.data.guitar_dataset import GuitarDataset
 from src.utils.data.random_guitar_seq_dataset import RandomGuitarSeqDataset
 from src.utils.metrics import device_peak_flops, flops_per_token, mfu
@@ -263,6 +264,8 @@ def train(args):
 
     print(f"Train: {len(train_files)} files, {train_ds.total_tokens} tokens, {len(train_ds)} windows/epoch")
     print(f"Val:   {len(val_files)} files, {val_ds.total_tokens} tokens, {len(val_ds)} fixed windows")
+    data_info = corpus_info(data_root, train_files, val_files)
+    print(describe(data_info))
 
     # -------
     # model
@@ -299,6 +302,10 @@ def train(args):
     if args.resume:
         resume_path = resolve_checkpoint(args.resume, "last.pt")
         ckpt = load_checkpoint(resume_path, map_location="cpu") # load_state_dict copies onto the model/optimizer device
+        resumed_val_set = (ckpt.get("config") or {}).get("data", {}).get("val_set")
+        if resumed_val_set and resumed_val_set != data_info["val_set"]:
+            raise ValueError(f"{resume_path} was trained with val set {resumed_val_set}, but {data_root} has "
+                             f"{data_info['val_set']}: the corpus changed, so start a new run instead of resuming")
         model.load_state_dict(ckpt["model"])
         start_epoch = ckpt["epoch"] + 1
         step = ckpt.get("step", 0)
@@ -331,7 +338,7 @@ def train(args):
     # run files
     # -------
     config = {**vars(args), "run_dir": str(run_dir), "device": str(device), "n_params": n_params,
-              "flops_per_token": flops_tok, "peak_flops": peak, "git_commit": git_commit()}
+              "flops_per_token": flops_tok, "peak_flops": peak, "git_commit": git_commit(), "data": data_info}
     config_path = run_dir / "config.json"
     if not config_path.exists():
         config_path.write_text(json.dumps(config, indent=2) + "\n")

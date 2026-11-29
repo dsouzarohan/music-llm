@@ -109,6 +109,11 @@ built before 2026-11-29 (the Drive copy) used an unseeded shuffle.
 Each build writes `tokenized/config/corpus.json`: the git commit, seed, vocab, split ratio,
 tokenizer args, augmentation offsets, miditok version and file counts.
 
+Every training run records the corpus in its `config.json` under `data` (`src/utils/corpus.py`):
+content fingerprints of the val set, train set and tokenizer, plus the `corpus.json` record. Val
+losses are comparable only between runs with the same `val_set`. `--resume` refuses a checkpoint
+whose `val_set` differs from the current corpus.
+
 ## 6. Datasets (`src/utils/data/`)
 
 **`RandomGuitarSeqDataset`** (the default) works like this:

@@ -207,3 +207,28 @@ def test_device_kernel_time_counts_each_kernel_once():
         E(device_type=cuda, is_user_annotation=True, self_device_time_total=50),   # ProfilerStep#3 on the GPU
     ]
     assert device_kernel_time(events) == 35
+
+
+def test_run_records_corpus_fingerprints_and_build_record(tmp_path):
+    """A changed val file gets a new val_set id; the train set and the build record are recorded too."""
+    root = tmp_path / "data"
+    write_corpus(root)
+    (root / "tokenized" / "config").mkdir()
+    (root / "tokenized" / "config" / "corpus.json").write_text(json.dumps({"seed": 0, "git_commit": "abc1234"}))
+    before = json.loads((run(root, tmp_path / "a") / "config.json").read_text())["data"]
+    assert before["record"] == {"seed": 0, "git_commit": "abc1234"}
+
+    val_file = next((root / "tokenized" / "val").glob("*.json"))
+    val_file.write_text(json.dumps({"ids": json.loads(val_file.read_text())["ids"][:-1]}))
+    after = json.loads((run(root, tmp_path / "b") / "config.json").read_text())["data"]
+    assert after["val_set"] != before["val_set"] and after["train_set"] == before["train_set"]
+
+
+def test_resume_refuses_a_changed_val_set(tmp_path):
+    root = tmp_path / "data"
+    write_corpus(root)
+    run_dir = run(root, tmp_path / "r")
+    val_file = next((root / "tokenized" / "val").glob("*.json"))
+    val_file.write_text(json.dumps({"ids": json.loads(val_file.read_text())["ids"][:-1]}))
+    with pytest.raises(ValueError, match="val set"):
+        run(root, run_dir, "--epochs", "2", "--resume", str(run_dir))
