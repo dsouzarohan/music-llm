@@ -6,7 +6,8 @@ attached to it. `scripts/lightning.sh` drives it from this Mac over SSH and the 
 - Studio `music-llm`, teamspace `pi-y227c/pi-lightning`.
 - Machine: `A100_80GB`, on-demand (not interruptible). `CPU` for setup and idle time.
 - Home is `/teamspace/studios/this_studio`: the repo at `music-llm/`, the corpus at
-  `data/tokenized/`, runs at `data/runs/`, logs at `data/logs/`.
+  `data/tokenized/`, raw Lakh MIDI Clean at `data/music/` with `data/lists/`, runs at `data/runs/`,
+  logs at `data/logs/`.
 
 ## One-time setup (done 2026-11-29)
 
@@ -19,7 +20,9 @@ attached to it. `scripts/lightning.sh` drives it from this Mac over SSH and the 
    `~/.ssh/lightning_ed25519` and adds a `Host ssh.lightning.ai` entry to `~/.ssh/config`. Paste the
    public key into the Studio's SSH dialog. The dialog shows the login `s_…@ssh.lightning.ai`, which
    is `LIGHTNING_SSH` in the script.
-3. Corpus. On drive.google.com, download `Projects/music-llm/data/tokenized` (Drive zips it), then
+3. Raw data: `scripts/lightning.sh push data/lists data/music` (Lakh Clean from the Mac, 820 MB,
+   17,232 MIDIs, ~7 min as one tar stream over SSH).
+4. Corpus. On drive.google.com, download `Projects/music-llm/data/tokenized` (Drive zips it), then
    `scripts/lightning.sh corpus ~/Downloads/tokenized-*.zip`. Drive stays the canonical copy.
 
 ## Session workflow

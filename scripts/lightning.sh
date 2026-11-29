@@ -6,6 +6,7 @@
 #   scripts/lightning.sh setup [--verify]         wait for SSH and the disk restore, update the repo to BRANCH,
 #                                                 install deps, check GPU and corpus; --verify also runs the gate
 #   scripts/lightning.sh corpus <tokenized.zip>   one-time: upload a zip of Drive's tokenized/ and unpack it
+#   scripts/lightning.sh push <local dir>...      copy local folders into ~/data/<name> on the Studio (tar over SSH)
 #   scripts/lightning.sh train <config> [flags]   launch train.py detached; runs in ~/data/runs
 #   scripts/lightning.sh queue <queue file>...    run queue files in order (scripts/queue.sh) detached
 #   scripts/lightning.sh logs [n]                 tail the latest training log
@@ -103,6 +104,18 @@ case "$cmd" in
     # Drive's zips hold the tokenized/ folder at their root
     remote 1800 "cd $DATA && unzip -q -o upload/tokenized.zip -d . && rm upload/tokenized.zip && \
       echo \$(find tokenized/train-aug -name '*.json' | wc -l) train / \$(find tokenized/val -name '*.json' | wc -l) val files"
+    ;;
+  push)
+    [[ $# -ge 1 ]] || { echo "usage: scripts/lightning.sh push <local dir>..." >&2; exit 2; }
+    wait_ssh
+    for dir in "$@"; do
+      dir="${dir%/}"
+      echo "== $dir -> $DATA/$(basename "$dir") ($(du -sh "$dir" | cut -f1))"
+      # COPYFILE_DISABLE stops macOS tar adding ._ resource-fork files
+      COPYFILE_DISABLE=1 tar --no-xattrs -C "$(dirname "$dir")" -cf - "$(basename "$dir")" \
+        | ssh "${SSH_OPTS[@]}" "$SSH_HOST" "mkdir -p $DATA && tar -C $DATA -xf - && \
+            echo \$(find $DATA/$(basename "$dir") -type f | wc -l) files in $DATA/$(basename "$dir")"
+    done
     ;;
   train)
     config="${1:?usage: scripts/lightning.sh train <config.toml> [train.py flags]}"
