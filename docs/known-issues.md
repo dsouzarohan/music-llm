@@ -41,7 +41,7 @@ order.
 14. **Fixed** (PR #5, Phase 2: `DONE_STATUSES`). **Resume checks the wrong status.** It looks for `"no_guitar_tracks"`, but the code writes
     `"no_guitar_tracks_error"`, so no-guitar songs are retried on every resume.
 15. **Output filename collisions** when two parts share a `partName`.
-16. **Zero-token files** remain in the training set (7 train files and 1 val file in the local
+16. **Zero-token files** (see #29 for why there are so many) remain in the training set (7 train files and 1 val file in the local
     snapshot).
 17. **`dataset_tokenizer.ipynb` cell 3** augments all of `data/midi`, which includes val. If run,
     it leaks augmented val into train.
@@ -90,3 +90,13 @@ order.
     Heaven.7*, Blondie *Dreaming*, Billy Joel *Pressure*) ran at 100% CPU for 55+ min, one growing to
     16 GB, and stalled their whole artist batch. A SIGALRM timeout now logs them as `timeout_error`,
     and resume skips them.
+29. **Half the extracted guitar MIDIs are empty, and bass parts get in** (`midi_extractor.py`, part
+    selection by name). The 2026-11-29 rebuild wrote 9,040 files: 4,318 are ~83-byte tracks with a
+    part name and 0 notes, 1 is truncated, 4,721 have notes. The empty rate is 45–50% in every
+    10-minute window of the run, so it's the extractor, not the machine or the restarts. The Drive
+    corpus scales identically (+7.5% files, tokens and augmented files), so it almost certainly had
+    the same share; T5 trained on it. Training never sees empty files (datasets drop files shorter
+    than one window), but the split, file counts and #16 count them. Matching "guitar" in part
+    names also keeps 211 bass-named parts (52 with notes). Phase 3: symusic with GM programs 24–31,
+    and skip parts with no notes.
+
