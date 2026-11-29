@@ -82,6 +82,7 @@ scripts/verify.sh                         the gate: pytest, including an end-to-
 scripts/train.sh                          train from a config: scripts/train.sh <config.toml> [flags]
 scripts/smoke-train.sh                    configs/smoke.toml on a synthetic corpus
 scripts/colab.sh                          Colab session over SSH: new/setup/train/queue/logs/status/fetch/pull/ssh/stop
+scripts/lightning.sh                      Lightning Studio over SSH: start/switch/setup/corpus/train/queue/logs/status/fetch/ssh/stop
 scripts/sync-runs.sh                      copy run and log folders to Drive every N s while a job runs
 scripts/queue.sh                          run a queue file (configs/queues/*.txt): python -m commands in order
 .github/workflows/verify.yml              CI: setup.sh + verify.sh on ubuntu
@@ -101,8 +102,9 @@ is the only invocation that resolves cleanly.
 scripts/train.sh configs/smoke.toml --data_root data --vocab_size 3000
 scripts/train.sh configs/smoke.toml --resume data/runs/<date>/<run>   # exact resume from checkpoints/last.pt
 
-# Real runs happen on Colab: see docs/colab.md
-scripts/colab.sh train configs/colab-186m-jan2026.toml
+# Real runs happen on the Lightning Studio: see docs/lightning.md (Colab fallback: docs/colab.md)
+BRANCH=<branch> scripts/lightning.sh setup
+scripts/lightning.sh train configs/t6-30m-equal-compute.toml
 
 # Tiny smoke run on the local snapshot instead of synthetic tokens
 scripts/smoke-train.sh --data_root data --vocab_size 3000
@@ -136,8 +138,8 @@ scripts/smoke-train.sh           # just the tiny training run, output to the ter
 
 ## Where things run
 
-**Extraction, tokenization and training all run on cloud GPUs (Colab)**, not locally. See
-`docs/colab.md`. Local machines are for editing code, smoke tests and tiny-model debugging:
+**Extraction, tokenization and training all run on cloud GPUs**, not locally: a Lightning.ai Studio
+(`docs/lightning.md`), with Colab as the fallback (`docs/colab.md`). Local machines are for editing code, smoke tests and tiny-model debugging:
 
 - an Apple Silicon Mac (MPS)
 - a Linux box with an RTX 5070 Ti 16 GB (journal paths `/home/piffs/...`)

@@ -6,7 +6,7 @@ one PR. Phase 1's plan is in git history (PRs #2–#4).
 **Story:** bring the model up to current practice and find out whether model size or data is
 the bottleneck. After this phase:
 
-- runs land in a tidy, dated run layout (Lightning.ai moved to Phase 3, Decision 12);
+- runs happen on Lightning.ai over SSH, from one script, into a tidy run layout;
 - attention is one batched SDPA call, with no per-head loop and no mask buffers in checkpoints;
 - the block is chosen by measurement (ablations at ~30M), not by habit;
 - sampling is fast enough to listen to many samples (KV cache);
@@ -76,6 +76,11 @@ Made while planning (2026-11-08). Revisit here, not silently in code.
 13. **T6 adds a 186M-shape run** (2026-11-12). T5 run 1 beat the 186M baseline by 0.81 with the
     same block, so the baseline is undertrained and comparing against 3.498 mostly measures its
     settings. T6 trains both sizes with the modern block and the T5 settings at equal compute.
+14. **T2 comes back into Phase 2** (2026-11-29). Lightning can create Studios again, and the owner
+    wants uninterrupted on-demand machines for T6. The script is `scripts/lightning.sh` (the
+    Colab verbs plus `start`/`switch`), not a generic `remote.sh`: the Studio's disk is persistent,
+    so it needs no Drive sync, and the Lightning CLI handles machine changes. The corpus comes over
+    once as a zip downloaded from Drive's web UI (no Google credentials on the Studio).
 
 ---
 
@@ -106,26 +111,27 @@ A chore, done first so every run in this phase uses it.
 
 ## T2 · Lightning.ai setup
 
-**Status:** moved to Phase 3 (Decision 12). Kept here as the spec to start from.
+**Status:** in progress (script and docs done; the corpus upload is left)
 
-- Owner: create a Studio, add the SSH key, note the host alias. Pick the GPU per run
-  (L40S / A100 / H100); MFU uses the detected GPU's peak.
-- `scripts/remote.sh` (env: `HOST`, `BRANCH`): `setup` clones or resets the repo and runs
-  `scripts/setup.sh`; `train <config> [flags]` launches detached with `nohup python -u` and
-  prints the run dir; `logs`, `status`, `fetch <run>` (metrics, config, samples; checkpoints only
-  on request), `stop` (or how to stop the Studio, if that's only in the UI).
-- One-time corpus copy from Drive to persistent disk; `remote.sh setup` checks it's there
-  (file counts: 17,233 train, 3,365 val).
-- `docs/lightning.md`: setup, the workflow, costs, and gotchas as we find them.
-- Add `PEAK_FLOPS` entries for any new GPU type.
+Back in Phase 2 (Decision 14).
+
+- Owner: create the Studio and add the SSH key. Done 2026-11-29: Studio `music-llm`, key
+  `~/.ssh/lightning_ed25519`, machine `A100_80GB` on demand.
+- `scripts/lightning.sh`: `start`/`switch`/`stop` through the Lightning CLI; `setup` waits for SSH and
+  the background disk restore, resets the repo to `BRANCH`, runs `scripts/setup.sh`, checks the GPU and
+  the corpus counts (17,233 train, 3,365 val), and with `--verify` runs the gate; `corpus`, `train`,
+  `queue`, `logs`, `status`, `fetch`, `ssh` as in `colab.sh`.
+- `scripts/setup.sh` builds the venv on a uv-managed Python (the Studio's system Python lacks `Python.h`).
+- `docs/lightning.md`: setup, workflow and gotchas.
 
 **Acceptance:**
 
-- [ ] From a fresh Studio, `remote.sh setup` then `remote.sh train configs/smoke.toml
-      --data_root <corpus>` completes, and `remote.sh fetch` brings back its metrics.
-- [ ] A few epochs of `configs/colab-186m-jan2026.toml` reproduce the baseline's early val
-      losses (7.73 at epoch 0) and record tokens/s and MFU on the Lightning GPU.
-- [ ] `docs/lightning.md` written; `AGENTS.md` "Where things run" updated.
+- [x] `lightning.sh setup --verify` on the Studio passes the gate. (A100 80GB: 138 passed,
+      including the compiled smoke train; CPU machine: the same.)
+- [ ] The corpus is on the Studio and `setup` reports the full file counts.
+- [ ] T6 runs through `lightning.sh queue` and records tokens/s and MFU on the A100 80GB. (This
+      replaces re-running the old 186M config: no pre-T3 checkpoint or block is worth reproducing.)
+- [x] `docs/lightning.md` written; `AGENTS.md` "Where things run" updated.
 
 ## T3 · Batched attention and the modern block
 
@@ -224,7 +230,7 @@ Rewrite attention, then add the modern pieces behind switches.
 
 ## T6 · Small vs big at equal compute
 
-**Status:** todo (configs ready; needs a Colab A100 session, ~1½ h)
+**Status:** todo (configs ready; runs on the Lightning A100 once the corpus is there, ~1½ h)
 
 Both runs use the full modern block, the T5 settings (dropout 0.1, batch 64, peak LR 3e-4) and the
 baseline's compute budget, ≈3.16e17 FLOPs by `metrics.flops_per_token` (Decision 13). Queue:
@@ -248,5 +254,5 @@ baseline's compute budget, ≈3.16e17 FLOPs by `metrics.flops_per_token` (Decisi
 
 ---
 
-**Story done when:** T1 and T3–T6 are done (T2 moved to Phase 3), `scripts/verify.sh` is green in
-CI, #22, #23, #26 and #27 are marked fixed, and the docs describe the new block.
+**Story done when:** T1–T6 are done, `scripts/verify.sh` is green in CI, #22, #23, #26 and #27 are
+marked fixed, and the docs describe the new block and the Lightning workflow.

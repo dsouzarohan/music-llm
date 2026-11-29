@@ -24,6 +24,7 @@ How the system works today. Update these when the code changes.
 
 | File | What it holds |
 |---|---|
+| [lightning.md](lightning.md) | Training on a Lightning.ai Studio with `scripts/lightning.sh` |
 | [colab.md](colab.md) | Running training on Colab GPUs with the `colab` CLI (not yet tested end to end) |
 
 ## Research and history
