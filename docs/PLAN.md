@@ -1,33 +1,13 @@
 # Plan: Phase 2, Modern block and small rebaseline
 
-**Story status: in progress** (started 2026-11-08). Branch `feat/phase-2-modern-block`, shipped as
+**Story status: done** (2026-11-08 to 2026-12-03). Branch `feat/phase-2-modern-block`, shipped as
 one PR (#5). Phase 1's plan is in git history (PRs #2–#4).
 
-## Next up: finish the T6 186M run
+## Next up: squash-merge #5
 
-T6 ran on 2026-12-03 (A100-SXM4-80GB, val set `e8bb9ed32ff1`). Two of three runs are done; the
-Studio ran out of credits (5.68/h) during the third, around epoch 20–22 of 59.
-
-- Reference (`ablation-30m-5-modern`, 50 epochs): best val 2.2937, ppl 9.91.
-- 30M equal compute (325 epochs): best val 1.4682, ppl 4.34 at epoch 74; last 1.7593, ppl 5.81.
-  Overfits after ~epoch 74.
-- 186M equal compute: `1541-t6-186m-equal-compute`, val 2.693 at epoch 20. `last.pt` is saved every
-  2 epochs; resume continues the same schedule. ~40 min, ~4 credits.
-
-All val numbers share songs with train (#30). Metrics, configs and the 30M `best.pt` files are in
-`data/runs/2026-12-03/` on the Mac.
-
-```bash
-scripts/lightning.sh start                                              # A100_80GB, via the SDK
-BRANCH=feat/phase-2-modern-block scripts/lightning.sh setup
-BRANCH=feat/phase-2-modern-block scripts/lightning.sh train configs/t6-186m-equal-compute.toml \
-  --resume /teamspace/studios/this_studio/data/runs/2026-12-03/1541-t6-186m-equal-compute
-scripts/lightning.sh logs 40
-scripts/lightning.sh switch CPU                                         # when it's done
-```
-
-Then: record the runs (T6 and T2 boxes, a journal entry), the architecture journal entry,
-`scaling.md` and `ROADMAP.md`, and squash-merge #5.
+T6 ran on 2026-12-03 on the Lightning A100 80GB (`docs/journal/2026-12-03.md`). What's left is
+optional and deferred: the T5 frequency-band probe (Decision 16) and the T5 listening queue.
+Phase 3 is next.
 
 **Story:** bring the model up to current practice and find out whether model size or data is
 the bottleneck. After this phase:
@@ -112,6 +92,9 @@ Made while planning (2026-11-08). Revisit here, not silently in code.
     from it on a CPU machine, with a seeded split and a `corpus.json` record. The Drive zip of 20k
     small files never finished. The new split gives a new val set, so the T6 queue first reruns
     T5 run 5 (~8 min) as the reference, and T6 compares against that, not against 2.323 or 3.498.
+16. **The T5 frequency-band probe is deferred** (2026-12-03). It's an analysis notebook, not a
+    blocker for any later phase, and every val number so far shares songs with train (#30), so
+    Phase 3's song-level split comes first. It moves to the ROADMAP's Phase 4 RoPE ablation.
 
 ---
 
@@ -142,13 +125,14 @@ A chore, done first so every run in this phase uses it.
 
 ## T2 · Lightning.ai setup
 
-**Status:** in progress (script and docs done; the corpus upload is left)
+**Status:** done
 
 Back in Phase 2 (Decision 14).
 
 - Owner: create the Studio and add the SSH key. Done 2026-11-29: Studio `music-llm`, key
   `~/.ssh/lightning_ed25519`, machine `A100_80GB` on demand.
-- `scripts/lightning.sh`: `start`/`switch`/`stop` through the Lightning CLI; `setup` waits for SSH and
+- `scripts/lightning.sh`: `start`/`switch` through the Lightning SDK (the CLI hides `A100_80GB`),
+  `stop` through the CLI; `setup` waits for SSH and
   the background disk restore, resets the repo to `BRANCH`, runs `scripts/setup.sh`, checks the GPU and
   the corpus counts against `corpus.json`, and with `--verify` runs the gate; `build`, `push`, `train`,
   `queue`, `logs`, `status`, `fetch`, `ssh` as in `colab.sh`.
@@ -159,8 +143,10 @@ Back in Phase 2 (Decision 14).
 
 - [x] `lightning.sh setup --verify` on the Studio passes the gate. (A100 80GB: 138 passed,
       including the compiled smoke train; CPU machine: the same.)
-- [ ] The corpus is built on the Studio (`lightning.sh build`) and `setup` reports its file counts.
-- [ ] T6 runs through `lightning.sh queue` and records tokens/s and MFU on the A100 80GB. (This
+- [x] The corpus is built on the Studio (`lightning.sh build`) and `setup` reports its file counts.
+      (9,040 guitar MIDIs, 18,471 train / 3,616 val files, val set `e8bb9ed32ff1`.)
+- [x] T6 runs through `lightning.sh queue` and records tokens/s and MFU on the A100 80GB. (30M:
+      480k tok/s, MFU 36.5%; 186M: 93k tok/s, MFU 39.3%.) (This
       replaces re-running the old 186M config: no pre-T3 checkpoint or block is worth reproducing.)
 - [x] `docs/lightning.md` written; `AGENTS.md` "Where things run" updated.
 
@@ -230,7 +216,7 @@ Rewrite attention, then add the modern pieces behind switches.
 
 ## T5 · Block ablations at ~30M
 
-**Status:** in progress (runs and default done; the probe is left)
+**Status:** done (the probe is deferred, Decision 16)
 
 - `configs/ablation-30m-{1..5}-*.toml`: 8 layers, 512 dim, 8 heads, context 2048 (Decision 9),
   dropout 0.1, batch 64 (micro 16), peak LR 3e-4, 50 epochs × 2000 windows = 204.8M tokens
@@ -257,11 +243,11 @@ Rewrite attention, then add the modern pieces behind switches.
 - [x] The chosen block is the default, with the decision and its numbers in the journal.
       (Run 5, the full modern block. `colab-186m-jan2026.toml` and `ablation-30m-1-old.toml` pin
       the old block.)
-- [ ] Frequency-band probe results in the journal.
+- [ ] Frequency-band probe results in the journal. (Deferred, Decision 16.)
 
 ## T6 · Small vs big at equal compute
 
-**Status:** todo (configs ready; runs on the Lightning A100 once the corpus is there, ~1½ h)
+**Status:** done
 
 Both runs use the full modern block, the T5 settings (dropout 0.1, batch 64, peak LR 3e-4) and the
 baseline's compute budget, ≈3.16e17 FLOPs by `metrics.flops_per_token` (Decision 13). Queue:
@@ -279,9 +265,10 @@ baseline's compute budget, ≈3.16e17 FLOPs by `metrics.flops_per_token` (Decisi
 
 **Acceptance:**
 
-- [ ] A journal entry with the val curve, the comparison with the baseline at equal FLOPs, and
-      the overfitting picture.
-- [ ] `docs/architecture/scaling.md` run history and `docs/ROADMAP.md` (Phase 2 done, Phase 3
+- [x] A journal entry with the val curve, the comparison with the baseline at equal FLOPs, and
+      the overfitting picture. (`docs/journal/2026-12-03.md`: 30M best 1.468 at epoch 74 then
+      overfits, 186M 1.458; a tie at equal FLOPs, and data is the bottleneck.)
+- [x] `docs/architecture/scaling.md` run history and `docs/ROADMAP.md` (Phase 2 done, Phase 3
       inputs) updated.
 
 ---

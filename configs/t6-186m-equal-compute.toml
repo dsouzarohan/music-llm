@@ -1,6 +1,6 @@
 # Phase 2 T6: the baseline's 24L/768/12H shape with the full modern block (144.4M params) and the T5
 # training settings, on the baseline's compute budget: 1318 MFLOP/token x 59 epochs x 2000 windows x 2048
-# = 242M tokens = 3.18e17 FLOPs. Needs the Drive corpus (vocab 3500).
+# = 242M tokens = 3.18e17 FLOPs. Needs a vocab-3500 corpus.
 name = "t6-186m-equal-compute"
 vocab_size = 3500
 block_size = 2048

@@ -1,6 +1,6 @@
 # Phase 2 T6: the T5 winner (full modern block, 8L/512/8H, 22.8M params) on the 186M baseline's compute
 # budget: 237 MFLOP/token x 325 epochs x 2000 windows x 2048 = 1.33B tokens = 3.16e17 FLOPs. Needs the
-# Drive corpus (vocab 3500).
+# vocab-3500 corpus.
 name = "t6-30m-equal-compute"
 vocab_size = 3500
 block_size = 2048
