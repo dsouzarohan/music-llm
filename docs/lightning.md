@@ -74,6 +74,9 @@ Checkpoint retention keeps disk use small: `best.pt`, `last.pt` and `keep_last` 
   builds the venv on a uv-managed Python, which ships the headers.
 - **Don't download `tokenized/` from Drive's web UI.** Zipping 20k small files never finished.
   Rebuilding from the raw MIDIs on the Studio is faster.
+- **The CLI hides `A100_80GB`** (its `--machine` list only has `A100`, which can be either the 40 or
+  80 GB card). `lightning.sh start/switch` go through the SDK (`Studio.start` / `switch_machine`),
+  which accepts it.
 - **The repo is cloned over https**, pull only. Commit and push from the Mac.
 - **Parts of the CLI were down** on 2026-11-29 ("temporarily unavailable" for `studio list` and
   `auth whoami`), but `studio start/switch/stop` and SSH worked. Studios need `--name` and

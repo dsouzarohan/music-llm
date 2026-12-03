@@ -35,6 +35,7 @@ LOGS="$DATA/logs"
 PY="$REPO/.venv/bin/python"
 
 STUDIO_ARGS=(--name "$STUDIO" --teamspace "$TEAMSPACE")
+LIGHTNING_PY="${LIGHTNING_PY:-$HOME/.local/share/uv/tools/lightning-sdk/bin/python}"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 -o LogLevel=ERROR)
 
 remote() {
@@ -51,6 +52,20 @@ wait_ssh() {
   exit 1
 }
 
+studio_sdk() {
+  # studio_sdk start|switch <machine>: through the SDK, which accepts machines the CLI hides (A100_80GB)
+  "$LIGHTNING_PY" - "$1" "$2" "$STUDIO" "$TEAMSPACE" <<'PY'
+import sys
+from lightning_sdk import Machine, Studio
+action, machine, name, teamspace = sys.argv[1:]
+org, ts = teamspace.split("/", 1)
+studio = Studio(name=name, teamspace=ts, org=org, create_ok=False)
+m = getattr(Machine, machine)
+studio.start(m, interruptible=False) if action == "start" else studio.switch_machine(m, interruptible=False)
+print(f"{name}: {studio.status} on {studio.machine}")
+PY
+}
+
 launch() {
   # launch <command run in $REPO>: detached, log in $LOGS
   remote 30 "mkdir -p $RUNS $LOGS && cd $REPO && log=$LOGS/train_\$(date +%Y%m%d_%H%M%S).log && \
@@ -62,10 +77,10 @@ shift || true
 
 case "$cmd" in
   start)
-    lightning studio start "${STUDIO_ARGS[@]}" --machine "${1:-$MACHINE}"
+    studio_sdk start "${1:-$MACHINE}"
     ;;
   switch)
-    lightning studio switch "${STUDIO_ARGS[@]}" --machine "${1:?usage: scripts/lightning.sh switch <machine>}"
+    studio_sdk switch "${1:?usage: scripts/lightning.sh switch <machine>}"
     ;;
   stop)
     lightning studio stop "${STUDIO_ARGS[@]}"
