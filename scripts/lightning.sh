@@ -90,7 +90,7 @@ case "$cmd" in
     echo "== repo ($BRANCH)"
     remote 120 "if [ -d $REPO/.git ]; then cd $REPO && git fetch -q origin && git checkout -q $BRANCH && git reset -q --hard origin/$BRANCH; \
       else git clone -q -b $BRANCH $REPO_URL $REPO; fi && mkdir -p $DATA && ln -sfn $DATA $REPO/data && cd $REPO && git log --oneline -1"
-    # After a start or switch the persistent disk restores files in the background; a half-restored .venv fails imports
+    # wait until the venv imports work
     echo "== waiting for the disk restore"
     remote 900 "cd $REPO && [ ! -d .venv ] || until $PY -c 'import torch, miditok' 2>/dev/null; do \
       echo \"  .venv: \$(find .venv -type f | wc -l) files so far\"; sleep 30; done"
@@ -100,7 +100,7 @@ case "$cmd" in
     remote 60 "nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader 2>/dev/null || echo 'no GPU (CPU machine)'; \
       $PY -c 'import torch; print(\"torch\", torch.__version__, \"cuda\", torch.cuda.is_available())'"
     echo "== corpus"
-    # expected counts come from the build record, so a half-restored disk is waited for
+    # wait until the file counts match the build record
     remote 600 "rec=$DATA/tokenized/config/corpus.json; \
       [ -f \$rec ] || { echo 'no corpus in $DATA/tokenized: run scripts/lightning.sh build'; exit 0; }; \
       want() { $PY -c \"import json; print(json.load(open('\$rec'))['files']['\$1'])\"; }; \

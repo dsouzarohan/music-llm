@@ -21,7 +21,7 @@ EXTRACT_LOG=data/logs/midi_extraction_log.csv
   echo "data/music and data/lists/training_artist_names.csv are needed" >&2; exit 1; }
 
 if [[ "${RESUME:-0}" != 1 ]]; then
-  # the extractor's --resume skips songs its log marks done, so a fresh build clears both
+  # fresh build: clear extracted MIDIs and the extraction log
   rm -rf data/midi "$EXTRACT_LOG"
 fi
 mkdir -p data/logs
@@ -34,7 +34,7 @@ for i in $(seq 0 $((JOBS - 1))); do
   (cd src/utils && $PYTHON midi_extractor.py --artist-offset $((i * chunk)) --artist-limit "$chunk" --resume \
     > "../../data/logs/extract_batch_$i.log" 2>&1) &
   pids+=($!)
-  # batch 0 creates the shared extraction log before the others append to it
+  # batch 0 starts 15 s ahead of the others
   if [[ $i == 0 ]]; then sleep 15; fi
 done
 failed=0
