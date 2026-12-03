@@ -306,6 +306,11 @@ def train(args):
         if resumed_val_set and resumed_val_set != data_info["val_set"]:
             raise ValueError(f"{resume_path} was trained with val set {resumed_val_set}, but {data_root} has "
                              f"{data_info['val_set']}: the corpus changed, so start a new run instead of resuming")
+        saved_hparams = ckpt.get("hyperparams")
+        if saved_hparams and saved_hparams != model_hyperparams(vars(args)):
+            changed = sorted(k for k in saved_hparams if saved_hparams[k] != model_hyperparams(vars(args)).get(k))
+            raise ValueError(f"{resume_path} was trained with different model settings ({', '.join(changed)}): "
+                             f"pass the run's original --config, or start a new run")
         model.load_state_dict(ckpt["model"])
         start_epoch = ckpt["epoch"] + 1
         step = ckpt.get("step", 0)

@@ -224,6 +224,12 @@ def test_run_records_corpus_fingerprints_and_build_record(tmp_path):
     assert after["val_set"] != before["val_set"] and after["train_set"] == before["train_set"]
 
 
+def test_resume_refuses_changed_model_settings(corpus, tmp_path):
+    run_dir = run(corpus, tmp_path / "r")
+    with pytest.raises(ValueError, match="pos"):
+        run(corpus, run_dir, "--epochs", "2", "--resume", str(run_dir), "--pos", "huang")
+
+
 def test_resume_refuses_a_changed_val_set(tmp_path):
     root = tmp_path / "data"
     write_corpus(root)
