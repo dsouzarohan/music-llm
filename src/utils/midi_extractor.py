@@ -84,12 +84,15 @@ LOG_COLUMNS = [
 def ensure_log_file():
     """Create log CSV with header if it doesn't exist"""
     LOGS_FOLDER.mkdir(parents=True, exist_ok=True)
-    if not TRACK_LOG_FILE.exists():
-        with open(TRACK_LOG_FILE, 'w', newline='', encoding='utf-8') as f:
-            writer = csv.DictWriter(f, fieldnames=LOG_COLUMNS,
-                                    quoting=csv.QUOTE_ALL,
-                                    escapechar='\\')
-            writer.writeheader()
+    try:
+        f = open(TRACK_LOG_FILE, 'x', newline='', encoding='utf-8')  # exclusive create: one batch writes the header
+    except FileExistsError:
+        return
+    with f:
+        writer = csv.DictWriter(f, fieldnames=LOG_COLUMNS,
+                                quoting=csv.QUOTE_ALL,
+                                escapechar='\\')
+        writer.writeheader()
 
 def load_existing_log_status():
     """
@@ -193,7 +196,7 @@ def process_song(artist_name, midi_file_name, resume_status, midi_output_dir):
             logging.info("No instrument partition for %s", song_path)
             log_track_result(
                 artist=artist_name,
-                song_file=-midi_file_name,
+                song_file=midi_file_name,
                 song_name=song_name,
                 status="no_guitar_tracks_error"
             )
@@ -233,20 +236,20 @@ def process_song(artist_name, midi_file_name, resume_status, midi_output_dir):
                             error_message=str(e)
                         )
 
-            if wrote_any_guitar:
-                log_track_result(
-                    artist=artist_name,
-                    song_file=midi_file_name,
-                    song_name=song_name,
-                    status="success",
-                )
-            else:
-                log_track_result(
-                    artist=artist_name,
-                    song_file=midi_file_name,
-                    song_name=song_name,
-                    status="no_guitar_tracks_error"
-                )
+        if wrote_any_guitar:
+            log_track_result(
+                artist=artist_name,
+                song_file=midi_file_name,
+                song_name=song_name,
+                status="success",
+            )
+        else:
+            log_track_result(
+                artist=artist_name,
+                song_file=midi_file_name,
+                song_name=song_name,
+                status="no_guitar_tracks_error"
+            )
     except Exception as e:
         logging.exception("Unexpected processing error for %s", song_path)
         log_track_result(
@@ -266,8 +269,7 @@ DONE_STATUSES = ("success", "no_guitar_tracks_error", "timeout_error")
 
 
 class SongTimeout(BaseException):
-    """Raised by SIGALRM when one song runs past --song-timeout. A BaseException, so the
-    `except Exception` guards inside process_song don't swallow it."""
+    """Raised by SIGALRM when one song runs past --song-timeout. Not caught by `except Exception`."""
 
 
 def _raise_timeout(signum, frame):
