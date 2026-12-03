@@ -100,3 +100,11 @@ order.
     names also keeps 211 bass-named parts (52 with notes). Phase 3: symusic with GM programs 24–31,
     and skip parts with no notes.
 
+30. **Train and val share songs** (`src/utils/tokenizer.py:55-63`). The split shuffles extracted
+    guitar-track files, not songs, so a song's other guitar parts and its other Lakh versions
+    (`Enter_Sandman.3`, …) land on both sides. On the 2026-11-29 corpus, grouping files by song name
+    (a heuristic, so approximate): 1,133 of the 1,654 val songs also have files in train, which is
+    ~2,969 of the 3,616 val files. Val loss partly measures recall of seen songs, and it favours
+    capacity and long training. The Drive corpus was split the same way, so every val number so far
+    has it; comparisons within one corpus still hold. Fix: split by song (group key from the
+    extraction log's `song_file`), then re-score checkpoints on the clean val set.
