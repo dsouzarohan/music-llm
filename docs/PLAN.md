@@ -3,18 +3,27 @@
 **Story status: in progress** (started 2026-11-08). Branch `feat/phase-2-modern-block`, shipped as
 one PR (#5). Phase 1's plan is in git history (PRs #2–#4).
 
-## Next up: launch T6 on Lightning
+## Next up: finish the T6 186M run
 
-Everything is ready; this is the first thing to do when work resumes. The corpus is rebuilt on the
-Studio (val set `e8bb9ed32ff1`, 52.7M train tokens; Decision 15), the configs and queue exist, and
-the Studio is idle. About 1h45m of A100 time, roughly $5.
+T6 ran on 2026-12-03 (A100-SXM4-80GB, val set `e8bb9ed32ff1`). Two of three runs are done; the
+Studio ran out of credits (5.68/h) during the third, around epoch 20–22 of 59.
+
+- Reference (`ablation-30m-5-modern`, 50 epochs): best val 2.2937, ppl 9.91.
+- 30M equal compute (325 epochs): best val 1.4682, ppl 4.34 at epoch 74; last 1.7593, ppl 5.81.
+  Overfits after ~epoch 74.
+- 186M equal compute: `1541-t6-186m-equal-compute`, val 2.693 at epoch 20. `last.pt` is saved every
+  2 epochs; resume continues the same schedule. ~40 min, ~4 credits.
+
+All val numbers share songs with train (#30). Metrics, configs and the 30M `best.pt` files are in
+`data/runs/2026-12-03/` on the Mac.
 
 ```bash
-scripts/lightning.sh switch A100_80GB                                   # ~1–9 min
-BRANCH=feat/phase-2-modern-block scripts/lightning.sh setup --verify    # GPU, tests, corpus counts
-scripts/lightning.sh queue configs/queues/t6-equal-compute.txt          # reference ~8 min, 30M ~50 min, 186M ~40 min
-scripts/lightning.sh logs 40                                            # check in
-scripts/lightning.sh switch CPU                                         # when the queue is done
+scripts/lightning.sh start                                              # A100_80GB, via the SDK
+BRANCH=feat/phase-2-modern-block scripts/lightning.sh setup
+BRANCH=feat/phase-2-modern-block scripts/lightning.sh train configs/t6-186m-equal-compute.toml \
+  --resume /teamspace/studios/this_studio/data/runs/2026-12-03/1541-t6-186m-equal-compute
+scripts/lightning.sh logs 40
+scripts/lightning.sh switch CPU                                         # when it's done
 ```
 
 Then: record the runs (T6 and T2 boxes, a journal entry), the architecture journal entry,
