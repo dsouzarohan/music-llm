@@ -27,10 +27,14 @@ diffs readable.
   - **One PLAN ships as one PR.** Commit task by task on one branch, keep the PR open until
     the whole story is done (including any cloud run whose results the plan records), then
     squash-merge. The PR title is the squash commit, so write it as a Conventional Commit.
+    `master` only accepts squash merges, and the `verify` check must pass.
+  - Size tasks so a story has a handful of them, not dozens. Group related work into one task,
+    and keep check-ins with the owner to real decisions: the owner wants to move fast.
 - **`docs/known-issues.md`** lists bugs with file:line. Tasks reference issues by number.
   When you fix one, mark it fixed there.
 - **`docs/learnings/`** holds plain-language notes on concepts, one file per concept, indexed in
-  its README. When the owner asks for a concept to be explained, offer to add or update a note.
+  its README. After explaining a concept in depth, offer to add or update a note (style in its
+  README).
 - **`docs/journal/`** is the dated project log, one file per entry. Add an entry when a session
   produces results worth remembering, such as a training run, a finding or a decision.
   Write it in a relaxed, non-technical tone, but always cover testing, architecture, training
@@ -45,6 +49,11 @@ diffs readable.
   training, data reports. Agents run the scripts instead of retyping commands.
   `scripts/verify.sh` is the gate: run it before calling any code change done. CI runs the
   same script on every PR.
+- **Rules live in the repo, not in agent memory.** If your tool keeps its own memory, use it
+  only for session state, such as where the current story stands. Conventions, rules and
+  environment facts go into these docs, where every agent sees them.
+- **Don't over-engineer the harness.** Add skills, agent personas or new tooling when the owner
+  asks for them, not ahead of time.
 - **Docs follow code.** If a change makes a doc wrong (architecture, data pipeline, commands
   in this file), update the doc in the same change.
 
@@ -165,6 +174,10 @@ The local `data/` is a **frozen, stale snapshot** from before extraction moved t
 
 It will not be updated. It's fine for smoke tests. Don't treat its sizes, splits or tokenizer
 as representative, and don't "fix" it to match Drive.
+
+Drive also holds old runs, including ~80 GB of Phase 1 baseline checkpoints
+(`MyDrive/Projects/music-llm/data/runs/20261107-125445-baseline-186m/`). Deleting them is the
+owner's call: never delete anything on Drive yourself.
 
 ## Conventions
 

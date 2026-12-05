@@ -5,6 +5,10 @@ one says what the idea is, why it exists, a simple picture of how it works, and 
 our code. They're for remembering, not reference docs: `docs/architecture/` describes how the
 code works today.
 
+A note gets written after a concept has been explained in depth and the explanation landed. Keep
+it short and plain: what it is, why it exists, an analogy or small picture, where it lives in the
+code, and any numbers we measured.
+
 | Note | In one line |
 |---|---|
 | [RoPE](rope.md) | Rotate q and k by position so attention scores depend only on distance |
