@@ -12,8 +12,12 @@ Hugging Face Metacreation/GigaMIDI @ 5de331cc (gated, CC BY-NC 4.0)
 data/raw/gigamidi/v2.0.0/{train,validation,test}/*.parquet   one row per file: MIDI bytes + metadata
 data/raw/gigamidi/Final-Metadata-Extended-GigaMIDI-Dataset-updated.csv
 data/raw/gigamidi/fetch.json                                  revision + verified file list
-   │  (T2) src/data_prep/manifest.py → one row per track: claimed / measured facts, hashes, status
+   │  scripts/build-manifest.sh → src/data_prep/manifest.py   (symusic in worker processes)
    ▼
+data/manifest/gigamidi-v2.0.0/<split>/<shard>.parquet        one row per track: claimed / measured facts, hashes, status
+data/manifest/gigamidi-v2.0.0/<split>/<shard>.done.json      marker: counts by status, settings
+data/manifest/gigamidi-v2.0.0/summary.json                   last run: throughput, peak memory
+   │
    (3B labels, 3C dedup + song-level split + corpora, then tokenization as below)
 ```
 

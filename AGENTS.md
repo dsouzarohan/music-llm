@@ -81,6 +81,7 @@ src/utils/metrics.py                      FLOPs/token, GPU peak FLOPs, MFU
 src/utils/hyperparameters.py              default hparams (CLI defaults for train.py)
 configs/*.toml                            run specs (smoke, colab-186m-jan2026, ablation-30m-*, t6-*)
 src/data_prep/fetch.py                    GigaMIDI download at a pinned revision + verification
+src/data_prep/manifest.py                 GigaMIDI -> per-track manifest (symusic in isolated workers, resumable)
 src/utils/midi_extractor.py               Lakh MIDI -> per-guitar-track .mid (music21)
 src/utils/tokenizer.py                    split -> augment -> train BPE -> tokenize to JSON
 src/utils/data/random_guitar_seq_dataset.py   default dataset: random windows
@@ -93,6 +94,7 @@ scripts/train.sh                          train from a config: scripts/train.sh 
 scripts/smoke-train.sh                    configs/smoke.toml on a synthetic corpus
 scripts/colab.sh                          Colab session over SSH: new/setup/train/queue/logs/status/fetch/pull/ssh/stop
 scripts/fetch-gigamidi.sh                 download + verify GigaMIDI v2.0.0 into data/raw/gigamidi/ (resumable)
+scripts/build-manifest.sh                 per-track manifest into data/manifest/gigamidi-v2.0.0/ (resumable)
 scripts/build-corpus.sh                   rebuild the corpus from data/music: extract (parallel) -> tokenize (destructive)
 scripts/lightning.sh                      Lightning Studio over SSH: start/switch/setup/build/push/train/queue/logs/status/fetch/ssh/stop
 scripts/sync-runs.sh                      copy run and log folders to Drive every N s while a job runs

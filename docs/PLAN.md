@@ -68,7 +68,7 @@ to 3B, where it's first used.
 
 ### T2. The track manifest
 
-**Status:** todo
+**Status:** done (2026-12-05), code and tests only. The first real-shard run is T3.
 
 `src/data_prep/manifest.py`, run by `scripts/build-manifest.sh`. Reads the Parquet shards,
 parses each file's MIDI bytes with symusic, writes one row per track:
@@ -95,9 +95,9 @@ Error recovery, each with a test:
 - A run summary (counts by status, throughput, peak memory) is written next to the output.
 
 **Acceptance:**
-- [ ] Tests: good, empty, corrupt, truncated and oversized MIDI; resume after kill; atomic writes;
+- [x] Tests: good, empty, corrupt, truncated and oversized MIDI; resume after kill; atomic writes;
       crash/hang isolation.
-- [ ] Manifest schema documented in `docs/data/gigamidi.md`.
+- [x] Manifest schema documented in `docs/data/gigamidi.md`.
 
 ### T3. POCs and failure drills (Mac, then Linux box)
 
