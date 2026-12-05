@@ -243,7 +243,7 @@ metadata (artist, title, MBID, genre, NOMML) stays in GigaMIDI's table and joins
 | `file_index` | int32 | row of the file in its input shard |
 | `track_index` | int16 | symusic track index; **-1** for a file-level row (any status but `ok`) |
 | `split`, `shard` | str | GigaMIDI split and shard name, e.g. `train`, `00003` |
-| `status` | str | `ok`, `empty`, `too_large`, `parse_error`, `timeout`, `crash` |
+| `status` | str | `ok`, `empty`, `too_large`, `parse_error`, `measure_error`, `timeout`, `crash` |
 | `error` | str | detail for non-`ok` rows, e.g. `truncated: …`, `RuntimeError: …`, `612345 notes` |
 | `file_bytes`, `tpq`, `n_tracks` | int | file size, ticks per quarter note, symusic track count |
 | `program`, `is_drum`, `name` | int16 / bool / str | claimed by the file; `name` has NULs stripped and is trimmed |
@@ -252,8 +252,8 @@ metadata (artist, title, MBID, genre, NOMML) stays in GigaMIDI's table and joins
 | `poly_max`, `poly_mean` | int16 / float | sounding notes, sampled at each distinct onset |
 | `velocity_mean`, `velocity_std` | float | velocity spread, a cheap dynamics check next to NOMML |
 | `duration_beats` | float | first onset to last note end, in quarter notes |
-| `notes_per_bar` | float | notes ÷ bars, using the first time signature (4/4 if none), at least one bar |
-| `grid_share` | float | share of onsets exactly on a 16th or 16th-triplet grid: our own quantised-vs-played measure |
+| `notes_per_bar` | float | notes ÷ bars, using the first time signature (4/4 if none or invalid, e.g. 0/4), at least one bar |
+| `grid_share` | float | share of onsets exactly on a 16th or 16th-triplet grid: our own quantised-vs-played measure. A file quantised to a finer grid (e.g. 1/48 beat) also scores ~0, so read it with `velocity_std` (0 means sequenced) and NOMML |
 | `track_hash` | str | blake2b-64 of sorted (onset, pitch, duration) in 1/48-beat steps, onset 0 = the track's first note |
 | `file_hash` | str | the same over all tracks of the file (drum pitches offset by 128) |
 
@@ -264,14 +264,18 @@ Rows are in completion order, not sorted. Sort by `(file_index, track_index)` if
 
 ### Statuses and failure handling
 
-- **`empty`:** the file has no notes. symusic drops note-less tracks on load, so every `ok` row has
-  at least one note.
+- **`empty`:** the file has no notes at all.
+- **`ok` rows with `note_count = 0`:** symusic drops some note-less tracks on load, but keeps the ones
+  that carry other events (lyrics, named empty tracks: "Words", "Chant"). They have null measures
+  and no hash. These are exactly GigaMIDI's NOMML -1 tracks (5,661 in validation/00000).
 - **`too_large`:** over `--max-bytes` (16 MB) before parsing, or over `--max-notes` (500k) after.
 - **`parse_error`:** symusic raised, or the chunk layout shows the file was cut short
   (`truncated: …`). The layout check exists because symusic 0.5.9 reads past the end of the buffer
   on truncated files: the same bytes parsed as an error 1,998 times in 2,000 and as 2 garbage notes
   twice. The check looks only at track chunks, so the ~0.3% of real files with junk after their
   last track (HTML, `\x1a` padding) still parse. It flagged none of 21,000 sampled real files.
+- **`measure_error`:** our measuring code raised on the file. It's a bug to fix, not a bad file.
+  The worker survives.
 - **`timeout` / `crash`:** a file that takes over `--timeout` seconds (default 10), or kills its
   worker process. The worker is replaced, the rest of its batch is retried, and the run goes on.
   50 deaths in a row abort the run, since that means a systemic problem rather than a bad file.
@@ -287,5 +291,30 @@ Rows are in completion order, not sorted. Sort by `(file_index, track_index)` if
   at once.
 - The input is streamed by record batch. The `music` column is over 2 GB per shard, and
   concatenating it overflows Arrow's 32-bit offsets.
+- A shard that fails (corrupt input, a bug) is logged in `summary.json` under `failed` and skipped,
+  and the run exits 1. The next run retries it. A full disk aborts the run with exit 3, after
+  deleting the shard's tmp file.
+- Stop a run with Ctrl-C, or kill the Python process. `kill -9` on the `uv run` wrapper doesn't
+  reach the Python under it, which keeps running and holding the lock.
 - `<out>/summary.json` is rewritten after each shard: files, rows, counts by status, files/s, and
   peak memory of the parent and of a worker.
+
+### First real run and cross-check (validation/00000, Mac, 11 workers)
+
+- **Speed:** 106,811 files in 7.8 s, about **13,600 files/s**. Peak memory: 875 MB in the parent
+  (reading the shard), 132 MB per worker. Output: 17 MB per shard, so ~340 MB for the full set.
+- **Statuses:** 105,093 ok, 1,715 empty, 3 parse errors (symusic: "Unexpected running status").
+- **Agreement with GigaMIDI:**
+  - track counts and note totals match `num_tracks` / `total_notes` for all 105,093 ok files;
+  - our GM-program family agrees with `NOMML_Instrument` on 97.7% of tracks. Every disagreement
+    is a track on program 0, the default when a file sets no program, which GigaMIDI groups
+    differently (Ensemble, Pipe, Guitar, …). Program 0 is ambiguous for 3B.
+  - median `grid_share` is 1.0 at NOMML 0–3 and falls to 0.054 at NOMML 12.
+- **Exact duplicates:** 1,241 files in this one shard share a `file_hash` with another file.
+- **Songs checked by hand:**
+  - *Sweet Child O' Mine*: the guitar line is "LEAD TRACK" on **program 62 (Synth Brass)**, so
+    neither the program nor the name says guitar.
+  - *Smells Like Teen Spirit*: three versions in one shard. Two have the same arrangement, but the
+    clean guitar is program 6 (Harpsichord) in one and 27 in the other.
+  - *Money*: one version is quantised to a 1/48-beat grid, so it scores `grid_share` 0 and NOMML 11,
+    while its `velocity_std` of 0 shows it's sequenced.

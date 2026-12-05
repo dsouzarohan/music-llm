@@ -9,10 +9,12 @@ resumes at the first unfinished shard. Files are parsed with symusic in worker p
 file that crashes or hangs a worker becomes a `crash` / `timeout` row and the worker is
 replaced. Files that can't be measured get one row with `track_index = -1` and their status.
 
-Statuses: ok, empty (no notes), too_large, parse_error, timeout, crash.
+Statuses: ok, empty (no notes), too_large, parse_error, measure_error (an exception in our
+measuring code), timeout, crash.
 """
 
 import argparse
+import errno
 import fcntl
 import hashlib
 import importlib
@@ -176,13 +178,16 @@ def measure(data: bytes, max_bytes: int, max_notes: int) -> list[dict]:
 
     total = sum(len(t.notes) for t in score.tracks)
     base |= {"tpq": int(score.tpq), "n_tracks": len(score.tracks)}
+    if score.tpq <= 0:
+        return [base | {"track_index": -1, "status": "parse_error", "error": f"tpq {score.tpq}"}]
     if total == 0:
         return [base | {"track_index": -1, "status": "empty"}]
     if total > max_notes:
         return [base | {"track_index": -1, "status": "too_large", "error": f"{total} notes"}]
 
     ts = score.time_signatures
-    beats_per_bar = ts[0].numerator * 4 / ts[0].denominator if len(ts) else 4.0
+    valid = len(ts) and ts[0].numerator > 0 and ts[0].denominator > 0
+    beats_per_bar = ts[0].numerator * 4 / ts[0].denominator if valid else 4.0
     rows = [
         base | {"track_index": i, "status": "ok"} | measure_track(t, score.tpq, beats_per_bar)
         for i, t in enumerate(score.tracks)
@@ -217,7 +222,11 @@ def _worker(conn, settings: Settings) -> None:
     parse = _resolve(settings.parser)
     while (batch := conn.recv()) is not None:
         for key, data in batch:
-            rows = parse(data, settings.max_bytes, settings.max_notes)
+            try:
+                rows = parse(data, settings.max_bytes, settings.max_notes)
+            except Exception as e:
+                msg = f"{type(e).__name__}: {e}"[:MAX_ERROR_CHARS]
+                rows = [{"file_bytes": len(data), "track_index": -1, "status": "measure_error", "error": msg}]
             conn.send((key, rows, _peak_rss_bytes()))
 
 
@@ -251,6 +260,12 @@ class Pool:
         self.workers = [Worker(self.ctx, settings) for _ in range(n)]
         self.peak_worker_rss = 0
         self.consecutive_crashes = 0
+
+    def reset(self) -> None:
+        """Kill every worker and start fresh ones, dropping any in-flight files."""
+        for w in self.workers:
+            w.kill()
+        self.workers = [Worker(self.ctx, self.settings) for _ in self.workers]
 
     def close(self) -> None:
         for w in self.workers:
@@ -396,9 +411,12 @@ def build_shard(src: Path, dst: Path, pool: Pool, settings: Settings, log=print)
                 log(f"  {split}/{name}: {files:,} files, {files / (last_log - start):,.0f} files/s")
         writer.write_table(pa.Table.from_pylist(rows, schema=SCHEMA))
         n_rows += len(rows)
-    finally:
         writer.close()
-    commit(dst)
+        commit(dst)
+    except BaseException:
+        writer.close()
+        tmp_path(dst).unlink(missing_ok=True)
+        raise
 
     elapsed = time.monotonic() - start
     marker = {
@@ -435,7 +453,11 @@ def lock_output(out: Path):
 
 def build(raw: Path, out: Path, settings: Settings, workers: int, batch_size: int = 32,
           select: list[str] | None = None, log=print) -> dict:
-    """Build every selected shard that has no done marker; return the run summary."""
+    """Build every selected shard that has no done marker; return the run summary.
+
+    A shard that raises is logged under summary["failed"] and skipped; the next run retries it.
+    A full disk (ENOSPC) aborts the run instead.
+    """
     lock = lock_output(out)
     try:
         todo = []
@@ -451,11 +473,20 @@ def build(raw: Path, out: Path, settings: Settings, workers: int, batch_size: in
         log(f"{len(todo)} shard(s) to build into {out}")
 
         started = time.time()
-        summary = {"started": started, "shards": [], "by_status": Counter(), "files": 0, "rows": 0}
+        summary = {"started": started, "shards": [], "failed": {}, "by_status": Counter(), "files": 0, "rows": 0}
         pool = Pool(workers, settings, batch_size)
         try:
             for src, dst in todo:
-                marker = build_shard(src, dst, pool, settings, log)
+                shard = f"{src.parent.name}/{src.stem}"
+                try:
+                    marker = build_shard(src, dst, pool, settings, log)
+                except Exception as e:
+                    if isinstance(e, OSError) and e.errno == errno.ENOSPC:
+                        raise
+                    summary["failed"][shard] = f"{type(e).__name__}: {e}"[:MAX_ERROR_CHARS]
+                    log(f"  {shard}: FAILED, skipped: {summary['failed'][shard]}")
+                    pool.reset()
+                    continue
                 log(f"  {marker['shard']}: {marker['files']:,} files in {marker['seconds']}s {marker['by_status']}")
                 summary["shards"].append(marker["shard"])
                 summary["files"] += marker["files"]
@@ -502,8 +533,14 @@ def main(argv: list[str] | None = None) -> int:
     except (OutputLocked, ValueError) as e:
         print(e, file=sys.stderr)
         return 2
-    print(json.dumps({k: summary[k] for k in ("files", "rows", "by_status")}, default=dict))
-    return 0
+    except OSError as e:
+        if e.errno != errno.ENOSPC:
+            raise
+        print(f"disk full writing to {args.out}: {e}\nfree some space and rerun; finished shards are kept",
+              file=sys.stderr)
+        return 3
+    print(json.dumps({k: summary[k] for k in ("files", "rows", "by_status", "failed")}, default=dict))
+    return 1 if summary["failed"] else 0
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 import signal
@@ -23,6 +24,8 @@ def evil_parse(data, max_bytes, max_notes):
         time.sleep(60)
     if data == b"CRASH":
         os._exit(1)
+    if data == b"RAISE":
+        raise ValueError("bug in measuring code")
     return measure(data, max_bytes, max_notes)
 
 
@@ -85,6 +88,13 @@ def test_hashes_ignore_tpq_and_leading_silence():
     transposed = [(t, d, p + 2, v) for t, d, p, v in RIFF]
     c = measure(midi([("g", 30, False, transposed)]), 10**6, 10**6)[0]
     assert c["track_hash"] != a["track_hash"]
+
+
+def test_zero_numerator_time_signature_falls_back_to_4_4():
+    notes = [(i * 480, 480, 60, 100) for i in range(8)]
+    [row] = measure(midi([("p", 0, False, notes)], time_signature=(0, 4)), 10**6, 10**6)
+    assert row["status"] == "ok"
+    assert row["notes_per_bar"] == pytest.approx(4.0)
 
 
 def test_notes_per_bar_uses_time_signature():
@@ -157,14 +167,14 @@ def test_build_writes_rows_markers_and_summary(tmp_path):
 
 def test_hang_and_crash_kill_one_worker_not_the_run(tmp_path):
     raw, out = tmp_path / "raw", tmp_path / "out"
-    files = [GOOD, b"HANG", GOOD, b"CRASH", GOOD, GOOD]
+    files = [GOOD, b"HANG", GOOD, b"CRASH", GOOD, b"RAISE", GOOD]
     shard(raw / "train/00000.parquet", files)
     build(raw, out, EVIL, workers=2, batch_size=3, log=lambda *_: None)
 
     by_file = {}
     for r in rows(out, "train/00000.parquet"):
         by_file.setdefault(r["file_index"], set()).add(r["status"])
-    assert by_file == {0: {"ok"}, 1: {"timeout"}, 2: {"ok"}, 3: {"crash"}, 4: {"ok"}, 5: {"ok"}}
+    assert by_file == {0: {"ok"}, 1: {"timeout"}, 2: {"ok"}, 3: {"crash"}, 4: {"ok"}, 5: {"measure_error"}, 6: {"ok"}}
 
 
 def test_rerun_skips_done_shards_and_redoes_unfinished_ones(tmp_path):
@@ -184,19 +194,52 @@ def test_rerun_skips_done_shards_and_redoes_unfinished_ones(tmp_path):
     assert not list(out.rglob("*.tmp"))
 
 
-def test_failure_mid_shard_leaves_no_output_or_marker(tmp_path, monkeypatch):
+def test_failed_shard_is_skipped_and_retried_next_run(tmp_path, monkeypatch):
     raw, out = tmp_path / "raw", tmp_path / "out"
-    shard(raw / "train/00000.parquet", [GOOD] * 4)
+    shard(raw / "train/00000.parquet", [GOOD] * 40)
+    shard(raw / "train/00001.parquet", [GOOD] * 3)
+    real = manifest.iter_shard
 
     def broken(path, limit):
-        yield 0, "md5-0", GOOD
-        raise OSError("disk went away")
+        if path.stem == "00000":
+            yield from list(real(path, limit))[:20]
+            raise OSError("corrupt row group")
+        yield from real(path, limit)
 
     monkeypatch.setattr(manifest, "iter_shard", broken)
-    with pytest.raises(OSError):
-        build(raw, out, Settings(), workers=1, log=lambda *_: None)
+    summary = build(raw, out, Settings(), workers=2, batch_size=4, log=lambda *_: None)
+    assert summary["failed"] == {"train/00000": "OSError: corrupt row group"}
+    assert summary["shards"] == ["train/00001"]
+    assert len(rows(out, "train/00001.parquet")) == 6
+    assert {r["md5"] for r in rows(out, "train/00001.parquet")} == {"md5-0", "md5-1", "md5-2"}
     assert not (out / "train/00000.parquet").exists()
-    assert not (out / "train/00000.done.json").exists()
+    assert not list(out.rglob("*.tmp"))
+
+    monkeypatch.setattr(manifest, "iter_shard", real)
+    assert build(raw, out, Settings(), workers=1, log=lambda *_: None)["shards"] == ["train/00000"]
+
+
+def test_full_disk_aborts_and_removes_the_tmp_file(tmp_path, monkeypatch):
+    raw, out = tmp_path / "raw", tmp_path / "out"
+    shard(raw / "train/00000.parquet", [GOOD] * 3)
+    shard(raw / "train/00001.parquet", [GOOD] * 3)
+
+    def no_space(path):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(manifest, "commit", no_space)
+    with pytest.raises(OSError, match="No space"):
+        build(raw, out, Settings(), workers=1, log=lambda *_: None)
+    assert not list(out.rglob("*.parquet*"))
+
+
+def test_corrupt_input_shard_is_reported_not_fatal(tmp_path):
+    raw, out = tmp_path / "raw", tmp_path / "out"
+    good = shard(raw / "train/00000.parquet", [GOOD] * 3)
+    (raw / "train/00001.parquet").write_bytes(good.read_bytes()[: good.stat().st_size // 2])
+    summary = build(raw, out, Settings(), workers=1, log=lambda *_: None)
+    assert summary["shards"] == ["train/00000"]
+    assert list(summary["failed"]) == ["train/00001"]
 
 
 def test_kill_9_mid_run_then_resume(tmp_path):

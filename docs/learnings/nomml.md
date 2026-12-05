@@ -20,7 +20,7 @@ That median is the track's NOMML.
 - **Low (0 to ~4):** the notes fit a musical grid, so the track was programmed or quantised. The
   number tells you which grid.
 - **12:** most notes fit no grid, so a human played it in real time.
-- **-1:** probably a track with no notes to measure.
+- **-1:** a track with no notes (lyrics, empty named tracks). Confirmed with the manifest.
 
 The exact list of grids behind each number, and whether 12 is the only "expressive" value, still
 has to be checked against the GigaMIDI paper.

@@ -101,7 +101,8 @@ Error recovery, each with a test:
 
 ### T3. POCs and failure drills (Mac, then Linux box)
 
-**Status:** todo
+**Status:** in progress. The Mac POC and all five drills pass (journal 2026-12-06). The Linux box step and
+the full-run decision are left.
 
 - Mac: one shard, end to end. Check the numbers by hand on a few songs you know.
 - Linux box: setup with `scripts/setup.sh`, then ~10% of GigaMIDI. Measure files/s, memory per
@@ -112,7 +113,7 @@ Error recovery, each with a test:
 - Decide where the full run goes from the measured throughput, and record it here.
 
 **Acceptance:**
-- [ ] Every drill recovers without a manual cleanup step.
+- [x] Every drill recovers without a manual cleanup step.
 - [ ] Throughput and full-run estimate recorded in the journal.
 
 ### T4. Full manifest and data report v0
