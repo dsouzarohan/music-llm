@@ -3,9 +3,8 @@
 The raw source from Phase 3 on. This page records what the dataset contains, measured with
 `playground/gigamidi.ipynb`. T2 adds the manifest schema here.
 
-**Status (2026-12-05): sample numbers only.** The tables below come from one validation shard
-(`v2.0.0/validation/00000.parquet`, 106,811 files, 328,155 tracks) and a 5,000-file symusic
-parse of it. The full counts need a run with `SHARDS = ALL`, which is still to do.
+**Status (2026-12-05):** the counts are from all 14 shards (2,136,218 files). The per-track GM
+programs, names and sizes come from a 4,998-file symusic parse, 357 files from each shard.
 
 ## Getting it
 
@@ -34,17 +33,30 @@ scripts/fetch-gigamidi.sh --verify-only --sha256
 
 ## Counts: 1.4M or 2.1M files?
 
-**2.1M.** The card mentions both, and the 1.4M figure is leftover v1 text (README line ~410). The
-source-links PDF gives the v2 totals:
+## Counts
 
-- **2,463,126** files before dedup;
-- **2,136,218** after MD5 dedup;
-- ~6.9M tracks according to the card. To be confirmed with the full run.
+| Split | Files | Tracks |
+|---|---:|---:|
+| train | 1,708,973 | 5,516,550 |
+| validation | 213,621 | 688,322 |
+| test | 213,624 | 686,114 |
+| **total** | **2,136,218** | **6,890,986** |
+
+**1.4M or 2.1M files?** 2.1M. The 1.4M figure on the card is leftover v1 text (README line ~410).
+The source-links PDF gives 2,463,126 files before dedup and 2,136,218 after, which matches the
+shards exactly.
+
+GigaMIDI's own train/val/test split is by file. Phase 3C makes a song-level split instead.
 
 ## Source datasets
 
-There is no per-file source column in the Parquet. The source-links PDF lists 44 subsets with file
-counts before dedup. These are the ones that shape the corpus:
+No column says which subset a file came from: not in the Parquet, and not in the metadata CSV. The
+CSV has the same columns as the Parquet minus `music`, plus a `file_path` from the v1.1 layout
+(`./Final_GigaMIDI_V1.1_Final/training-V1.1-80%/no-drums/4/<md5>.mid`), which gives the old split
+and `Type` only.
+
+The source-links PDF lists 44 subsets with file counts before dedup. These are the ones that shape
+the corpus:
 
 | Subset | Files | Note for us |
 |---|---:|---|
@@ -70,10 +82,10 @@ One row per **file**. The columns we care about:
 
 | Column | Type | Notes |
 |---|---|---|
-| `music` | binary | the raw MIDI bytes |
-| `md5` | string | file identity; no duplicates in the sample |
-| `num_tracks` | uint16 | matches symusic's track count on all 5,000 sampled files |
-| `NOMML` | list[int8] per track | Note Onset Median Metric Level, -1 to 12 |
+| `music` | binary | the raw MIDI bytes. **Over 2 GB per shard**, see the pitfall below |
+| `md5` | string | file identity; no duplicates |
+| `num_tracks` | uint16 | matches symusic's track count on all 4,998 sampled files |
+| `NOMML` | list[int8] per track | Note Onset Median Metric Level, -1 to 12 ([learnings note](../learnings/nomml.md)) |
 | `NOMML_Instrument` | list[str] per track | coarse instrument group (Piano, Drums, Guitar, …) |
 | `Type` / `instrument_category…` | str / int8 | `drums-only`, `no-drums`, `all-instruments-with-drums` |
 | `TPQN`, `tempo`, `total_notes`, velocity stats | scalars | `tempo` is a repr string, e.g. `Tempo(time=0, qpm=160, …)` |
@@ -82,31 +94,50 @@ One row per **file**. The columns we care about:
 | `music_style_scraped`, `music_styles_curated`, `music_style_audio_text_{Discogs,Lastfm,Tagtraum}` | str / lists | genres |
 | `loop_*`, `* (expressive)` | lists | loop annotations; not used by us |
 
-GigaMIDI's own train/val/test split is by file. Phase 3C makes a song-level split instead.
+**Pitfall: the `music` column overflows 32-bit offsets.** Arrow's `binary` type addresses at most
+2 GB per array, and a shard's decompressed MIDI bytes are larger than that. Reading a shard works
+(it comes back in chunks), but anything that concatenates the chunks fails with
+`ArrowInvalid: offset overflow`: `table.take(...)`, `combine_chunks()`. Either cast the column to
+`pa.large_binary()` first (what the notebook does), or stream record batches and never concatenate
+(what the manifest should do).
 
-## Fill rates (sample shard)
+Loading the 18 metadata columns for all 2.1M files takes ~10 s on the Mac and peaks around 7 GB
+of RAM, most of it in the list columns.
+
+## Fill rates
 
 | Column | Filled |
 |---|---:|
 | `NOMML` | 100% |
-| `MIDI program number (expressive)` (expressive loops) | 46.4% |
-| `loop_track_idx` | 39.0% |
-| `title` | 9.0% |
-| `artist` | 8.9% |
-| `music_style_scraped` | 5.7% |
-| `audio_text_matches_mbid` | 1.0% |
+| `MIDI program number (expressive)` (expressive loops) | 45.7% |
+| `loop_track_idx` | 40.2% |
+| `title` | 9.7% |
+| `artist` | 9.7% |
+| `audio_text_matches_mbid` | 1.1% |
+| `music_style_scraped` | ~6% (130,877 files) |
 | `audio_text_matches_sid`, `music_styles_curated`, Discogs / Last.fm / Tagtraum styles | 0% |
 
-`artist` and `title` are rare, and much of what is filled is classical or traditional
-(Schütz, Ravenscroft, Bach). So song identity in 3C can't rely on metadata. It needs note-content
-hashing, which is what the manifest's hashes are for. Genre labels will be similarly thin. This is
-one shard, though: if the shards are ordered by source, the full run may look different.
+- `artist` and `title` are filled for about 207k files, and much of that is classical, early or
+  traditional music. The most repeated artist + title keys are Ravenscroft, Schütz, Gigault,
+  Lully, Pachelbel's Canon and Carol of the Bells.
+- The scraped styles run: renaissance 17.6k, classical 17.2k, pop 13.2k, baroque 12.1k, …,
+  metal/rock 1.2k files.
+- The Discogs, Last.fm and Tagtraum style columns, `music_styles_curated` and `_sid` are empty in
+  v2.0.0.
 
-## Duplicates (sample shard)
+So song identity in 3C can't rely on metadata for ~90% of files. It needs note-content hashing,
+which is what the manifest's hashes are for.
 
-- Duplicate MD5 rows: **0**. GigaMIDI is already deduplicated by MD5.
-- Files with an MBID: 1,044, of which 61 share it with another file.
-- Files with artist + title: 9,552, of which 851 share it with another file.
+## Duplicates
+
+- Duplicate MD5 rows: **0**. GigaMIDI is already deduplicated by MD5. Byte-identical copies are
+  gone, but re-encodings of the same song are not.
+- Files with an MBID: 23,623. **13,002 of them (55%) share their MBID with another file**, so
+  there are several MIDI versions of the same recording.
+- Files with artist + title: 207,501. **71,155 (34%) share the key with another file.**
+
+Both point the same way: many songs have several versions. That's the song-level leakage (#30) that
+3C's grouping has to handle.
 
 ## Instruments
 
@@ -114,77 +145,85 @@ By `Type`, per file:
 
 | Type | Files | Share |
 |---|---:|---:|
-| drums-only | 67,290 | 63.0% |
-| no-drums | 31,178 | 29.2% |
-| all-instruments-with-drums | 8,343 | 7.8% |
+| drums-only | 1,285,912 | 60.2% |
+| no-drums | 678,754 | 31.8% |
+| all-instruments-with-drums | 171,552 | 8.0% |
 
-From the symusic parse of 5,000 files: 15,788 tracks, of which 2,657 drum tracks and 13,131 pitched.
+By `NOMML_Instrument`, per track (all 6.9M tracks):
 
-GM program family, pitched tracks:
+| Group | Tracks | Share of all | Share of pitched |
+|---|---:|---:|---:|
+| Piano | 1,711,082 | 25.4% | 30.2% |
+| Drums | 1,066,728 | 15.8% | — |
+| **Guitar** | **787,992** | **11.7%** | **13.9%** |
+| Ensemble | 599,765 | 8.9% | 10.6% |
+| Brass | 510,848 | 7.6% | 9.0% |
+| … | | | |
+| Synth Pad | 85,137 | 1.3% | 1.5% |
+| Percussive | 40,201 | 0.6% | 0.7% |
+| Synth Effects | 38,659 | 0.6% | 0.7% |
+| Ethnic | 33,260 | 0.5% | 0.6% |
+| Sound Effects | 23,468 | 0.3% | 0.4% |
 
-| Family | Tracks | Family | Tracks |
-|---|---:|---|---:|
-| piano | 4,233 | pipe | 656 |
-| **guitar** | **1,709** | chrom perc | 330 |
-| ensemble | 1,283 | synth lead | 316 |
-| brass | 1,114 | organ | 291 |
-| reed | 968 | synth pad | 187 |
-| bass | 940 | synth fx | 100 |
-| strings | 801 | percussive / ethnic / sfx | 203 |
+The full table is in the notebook. `NOMML_Instrument` is GigaMIDI's grouping, presumably from the
+GM program. The manifest records the program itself.
 
-Guitar programs 24–31: 361 / 408 / 121 / 188 / 79 / 205 / 336 / 11, from nylon to harmonics. That's
-13% of the pitched tracks in the sample. `NOMML_Instrument` agrees on the order: Piano 84k, Drums
-52k, Guitar 37k tracks in the shard.
+**Guitar: ~788k tracks.** Phase 2 trained on 8,410 guitar parts, so this is about 90× more before
+any dedup or quality filtering. Guitar is second to piano and isn't the majority of the source.
+3C's guitar corpus is a filter over the manifest, so it's 100% guitar by construction.
+
+The symusic sample (4,998 files, 15,779 tracks, 2,666 of them drum tracks) agrees: 1,887 of 13,113
+pitched tracks are GM 24–31 (14.4%). By program:
+
+| 24 nylon | 25 steel | 26 jazz | 27 clean | 28 muted | 29 overdriven | 30 distortion | 31 harmonics |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 356 | 409 | 141 | 245 | 103 | 246 | 371 | 16 |
 
 ### Track names (for 3B's tier 2)
 
-- **46% of tracks have a blank name.** For those tracks, tier 1 (the GM program) has to decide.
-- Some names end in NUL bytes (`piano\x00`, `grand piano\x00`). Strip them before matching.
+- **42% of tracks have a blank name.** For those tracks, tier 1 (the GM program) has to decide.
+- Some names end in NUL bytes (`piano\x00`, `bass\x00`). Strip them before matching.
+- Some names are Shift-JIS bytes decoded as the wrong encoding (Japanese SC-88 files), so they
+  show up as mojibake.
 - The common names are instrument words (`bass`, `piano`, `drum`, `guitar`, `tenor`, `melody`),
-  plus junk: `untitled`, `track 1`, URLs, `winjammer demo`.
+  plus junk: `untitled`, `track 1`, `smartmusic softsynth`, URLs, song titles.
 
 ## Expressiveness (NOMML, per track)
 
-| NOMML | Share of tracks |
-|---:|---:|
-| -1 | 2.2% |
-| 0 | 36.5% |
-| 1 | 2.6% |
-| 2 | 19.6% |
-| 3–11 | 10.6% |
-| 12 | 28.5% |
+| NOMML | Tracks | Share |
+|---:|---:|---:|
+| -1 | 156,963 | 2.3% |
+| 0 | 2,552,131 | 37.0% |
+| 1 | 183,395 | 2.7% |
+| 2 | 1,346,208 | 19.5% |
+| 3–11 | 427,640 | 6.2% |
+| 12 | 1,925,401 | 27.9% |
 
-The card reports ~28.6% expressive tracks, which matches the share at NOMML 12. That suggests
-NOMML 12 means "expressive" (onsets off every metric grid level). To do: confirm the threshold in
-the GigaMIDI paper before 3B uses it.
+The card reports ~28.6% expressive tracks, close to the share at 12, which suggests NOMML 12 means
+"expressive". What NOMML is: [learnings/nomml.md](../learnings/nomml.md). To do: confirm the
+threshold in the GigaMIDI paper before 3B uses it.
 
-`len(NOMML) != num_tracks` for 36 files (0.03%). Treat the per-track lists as unreliable for
+`len(NOMML) != num_tracks` for 752 files (0.04%). Treat the per-track lists as unreliable for
 those files and recompute from the MIDI.
 
 ## Sizes: limits for the manifest's `too_large`
 
-From the 5,000-file sample:
+From the 4,998-file sample:
 
 | Measure | p50 | p90 | p99 | p99.9 | max |
 |---|---:|---:|---:|---:|---:|
-| bytes | 1,188 | 30,909 | 96,997 | 237,516 | 401,127 |
-| notes | 150 | 3,783 | 10,933 | 25,543 | 36,394 |
-| tracks | 1 | 9 | 25 | 41 | 48 |
+| bytes | 1,191 | 33,356 | 89,889 | 186,324 | 585,125 |
+| notes | 149 | 4,013 | 10,399 | 18,789 | 39,176 |
+| tracks | 1 | 9 | 20 | 43 | 48 |
 
 - The files are small: the median is a one-track drum loop.
-- symusic parsed all 5,000 sampled files without an error.
-- A limit around 5 MB / 500k notes would only catch pathological files. Set the final value from
-  the full run's tail.
+- symusic parsed all 4,998 sampled files without an error.
+- `total_notes` from the metadata, over all 2.1M files: p50 156, p99 10,676, p99.9 22,527,
+  p99.99 43,991, max **1,486,725**.
+  - 31 files have over 100k notes, and 1 file has over 500k.
+  - **37,400 files have 0 notes.** The manifest should give them their own status (`empty`).
+- So a `too_large` limit of 500k notes catches 1 file, and 100k catches 31. Pick one of those in
+  T2.
 
-TPQN (ticks per quarter note) varies: 480 (55%), 240, 960, 384, 120, 96, 192, 360. The
-tempo-normalised note hash in T2 has to handle this.
-
-## Still to measure on the full set
-
-- File and track totals per split. Confirm ~2.14M files and ~6.9M tracks.
-- Whether the fill rates and the drum share above hold across all shards.
-- The GM program distribution on a larger, cross-shard sample.
-- The metadata CSV: whether its rows match the Parquet one to one on MD5. Its header has the same
-  columns as the Parquet minus `music`, plus `file_path`
-  (`./Final_GigaMIDI_V1.1_Final/training-V1.1-80%/no-drums/4/<md5>.mid`). That path gives the v1.1
-  split and `Type`, not the source dataset, so **no column says which subset a file came from**.
+TPQN (ticks per quarter note) varies: 480 (54%), 240 (16%), 960 (12%), 384, 120, 96, 192, 360.
+The tempo-normalised note hash in T2 has to handle this.

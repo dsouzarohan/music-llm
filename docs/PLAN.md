@@ -47,7 +47,8 @@ its rows into songs and splits, corpora are filters over it.
 
 ### T1. Fetch GigaMIDI and learn its metadata
 
-**Status:** in progress. The fetch and the one-shard exploration are done. The full-set counts wait on the owner's go.
+**Status:** done (2026-12-05). Results are in `docs/data/gigamidi.md`. The NOMML threshold check moves
+to 3B, where it's first used.
 
 - `scripts/fetch-gigamidi.sh`: download the pinned revision to `data/raw/gigamidi/` with
   `huggingface_hub` (resumable), and verify the file list and sizes against the Hub. Needs an HF
@@ -62,7 +63,7 @@ its rows into songs and splits, corpora are filters over it.
 
 **Acceptance:**
 - [x] Fetch script downloads, resumes after an interrupt (per file: Xet writes whole files), and verifies.
-- [ ] `docs/data/gigamidi.md` answers the questions above with numbers.
+- [x] `docs/data/gigamidi.md` answers the questions above with numbers.
 - [x] `AGENTS.md` "Data" and `docs/architecture/data-pipeline.md` describe the new raw source.
 
 ### T2. The track manifest
@@ -141,7 +142,8 @@ Error recovery, each with a test:
 
 - Where does the full manifest live long-term: Linux box as primary, Studio and Drive as
   copies? Decide after T3.
-- Size limits for `too_large`: set from T1's distribution of file sizes and note counts.
+- Size limits for `too_large`: T1 found 31 files over 100k notes and 1 over 500k (max 1.49M). Pick
+  one of those in T2.
 - Keep the raw Parquet on the Studio too, or only the manifest and later corpora?
 
 ## Out of scope (later stories)
