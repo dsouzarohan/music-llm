@@ -12,7 +12,7 @@ CLaMP-DPO) is the reference recipe. The current bottleneck is data, not compute.
 |---|---|---|
 | 1 | Foundations | **done** 2026-11-08: baseline val 3.498 (`docs/journal/2026-11-08.md`) |
 | 2 | Modern block and small rebaseline | **done** 2026-12-03: modern block; 30M ≈ 186M at equal compute, data-bound (`docs/journal/2026-12-03.md`) |
-| 3 | Data at scale | **planning** (`docs/PLAN.md`) |
+| 3 | Data at scale | **in progress**: 3A Know GigaMIDI (`docs/PLAN.md`) |
 | 4 | Guitar tokenizer | planned |
 | 5 | Transfer and SFT | planned |
 | 6 | Preference tuning and RL | planned |
@@ -57,32 +57,42 @@ overfit after a few passes over the ~46M training tokens: data is the bottleneck
 
 ## 3. Data at scale
 
-Grow the corpus 20–40× and measure what each source contributes.
+Grow the corpus from ~46M tokens to the hundreds of millions of unique tokens a 30M+ model
+needs (Chinchilla: ~20 tokens/param, of which ~4 epochs can be repeats), with clean labels and a
+song-level split.
 
-- Compute: run extraction and tokenization on the Lightning Studio too, so the corpus is built where
-  it's trained on.
+**Source:** GigaMIDI v2.0.0 (`Metacreation/GigaMIDI` on Hugging Face, gated, CC BY-NC 4.0):
+~2.1M files, ~6.9M tracks, all GM instruments. It already contains Lakh MIDI and MetaMIDI, so
+Lakh full is not fetched separately. Lakh Clean stays only to re-score the Phase 2 checkpoints.
+DadaGP access was requested and never answered; it's out of scope.
 
-- Extraction on symusic using GM program numbers, replacing music21 name matching. Replace
-  `scripts/stats.sh` with a scripted data report.
-- Lakh MIDI full (~177k files) and GigaMIDI guitar tracks; dedupe by note-content hash.
-- An **all-instrument corpus** for pretraining. On Lakh Clean, non-drum instruments have 2.8×
-  as many notes as guitar alone.
-- Song-level, seeded splits (#30): today ~82% of val files share a song with train. Re-score the
-  Phase 2 checkpoints on the clean split to see how much of their val loss was recall.
-- Skip empty extracted parts and bass parts (#29).
-- Request DadaGP access. It is available on request from the authors, for research use.
-- **Transfer experiment:** guitar-only vs all-instruments → guitar, at equal compute.
-- Fit a small scaling law: 3–4 model sizes × 2–3 data sizes.
-- A learning-rate sweep at 30M. With the same 205M tokens, the 50-epoch T5 schedule ended at val
-  2.294 and the 325-epoch one was at 1.553 by epoch 49, while its LR was still near peak: 3e-4
-  with a short schedule is too little learning.
+Phase 3 is several stories, each its own `PLAN.md` and PR:
+
+| Story | What | Exit |
+|---|---|---|
+| **3A** Know GigaMIDI | Fetch, learn the metadata, a resumable per-track manifest (symusic), local POCs and failure drills, data report v0 | A full manifest and a report of what's in GigaMIDI |
+| **3B** Guitar labels | Deterministic → fuzzy → TypeSafe Jev tiers for track role (guitar / bass / other) and guitar part (lead / rhythm), a labelling page, ~300 hand labels | Labels on every track, with measured accuracy per tier |
+| **3C** Songs, dedup, splits, corpora | Song identity (MBID, MD5, artist + title, note hash), exact and near dedup, seeded song-level split (#30), sampling by song, versioned guitar and all-instrument corpora, tokenizer retrained | Two versioned corpora with a data report |
+| **3D** Rebaseline | Re-score the T6 checkpoints on a clean val set, an LR sweep at 30M, first runs on the new corpus, a small scaling grid, the transfer experiment (guitar-only vs all → guitar) | Scaling and transfer curves that set the next model size |
+
+Notes carried into the stories:
+
+- Extraction moves to symusic and GM program numbers, replacing music21 name matching (#29,
+  #15, #16). `scripts/stats.sh` is replaced by the scripted data report (#19).
+- The dataset-preparation code (manifest, classifier, labelling page, labels, dedup, split,
+  corpus builder, report) is checked in as one package, `src/data_prep/`.
+- POCs run locally first (Mac, then the Linux box: Ryzen 7 9700X, 64 GB RAM) to find the
+  failure modes before the full run. Where the full run happens is decided from measured
+  throughput.
+- The LR sweep at 30M: with the same 205M tokens, the 50-epoch T5 schedule ended at val 2.294
+  and the 325-epoch one was at 1.553 by epoch 49, while its LR was still near peak.
 - Only consider a FreeMIDI scraper after these sources are exhausted, and check its ToS and
   robots.txt first.
 
 **Exit:** a deduplicated, versioned corpus with a data report, and scaling and transfer
 curves that decide the next model size.
 
-**Learn:** data-constrained scaling, and scaling laws for transfer.
+**Learn:** data-constrained scaling, label quality and dedup, scaling laws for transfer.
 
 ## 4. Guitar tokenizer
 

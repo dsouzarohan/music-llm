@@ -1,60 +1,151 @@
-# Plan: Phase 3, Data at scale
+# Plan: Phase 3A, Know GigaMIDI
 
-**Story status: planning** (started 2026-12-05). Branch `feat/phase-3-data`, to ship as one PR.
-Phase 2's plan is in git history (PR #5, squash-merged as `a14392b`; results in
-`docs/journal/2026-12-03.md`).
+**Story status: ready** (planned 2026-12-05). Branch `feat/phase-3-data`, ships as one PR.
+Phase 3 is split into stories 3A–3D (`docs/ROADMAP.md`); this is the first. Phase 2's plan is in
+git history (PR #5, `a14392b`; results in `docs/journal/2026-12-03.md`).
 
-## Next up: write this plan
+## Story
 
-The tasks below aren't written yet. Start from `docs/ROADMAP.md` Phase 3, the inputs and the open
-questions here, and agree the story with the owner before any code.
+Phase 2 ended data-bound: a 30M model overfits ~46M training tokens after 6–7 passes, and val
+shares songs with train (#30). GigaMIDI v2.0.0 has ~2.1M MIDI files and ~6.9M tracks and already
+contains Lakh, so it becomes the only source.
 
-## Where Phase 2 left things
+Before classifying, deduplicating or splitting anything, we need to know what's in it and have a
+pipeline that survives 2M messy files. This story fetches GigaMIDI, learns its metadata, builds a
+resumable per-track **manifest**, breaks it on purpose on small samples locally, then runs it in
+full and writes data report v0.
 
-- **Model:** the full modern block is the default. 30M (8L/512/8H) and 144M (24L/768/12H) tie at
-  equal compute (val 1.468 vs 1.458), and both overfit after a few passes over ~46M training
-  tokens. **Data is the bottleneck.**
-- **Corpus:** rebuilt on the Lightning Studio from Lakh MIDI Clean (`scripts/build-corpus.sh`):
-  147 artists, 9,040 extracted guitar MIDIs, 18,471 train / 3,616 val token files, seeded split,
-  vocab 3500, val set `e8bb9ed32ff1`, build record in `data/tokenized/config/corpus.json`.
-- **Compute:** Lightning Studio `music-llm` (`docs/lightning.md`). A100 80GB costs 5.68
-  credits/h; `DATA_PREP` (32 vCPU) for corpus builds. Credits sit in the org and must be
-  transferred to the teamspace.
+Every later story reads the manifest instead of re-parsing MIDI: 3B adds labels to it, 3C groups
+its rows into songs and splits, corpora are filters over it.
 
-## Inputs
+## Decisions
 
-What the data is wrong about today (`docs/known-issues.md`):
+1. **GigaMIDI v2.0.0 is the source**, pinned to a Hub revision. Lakh full is not fetched (GigaMIDI
+   includes it). Lakh Clean stays on the Studio for re-scoring T6 (3D). GigaMIDI's own
+   train/val/test split is by file, so it's ignored; 3C makes a song-level one.
+2. **Licence:** CC BY-NC 4.0. Fine for this project; models trained on it inherit
+   non-commercial use.
+3. **Local first.** POCs on the Mac, then the Linux box (Ryzen 7 9700X, 64 GB RAM) on bigger
+   samples, with deliberate failure drills. The full run goes wherever T3's measured throughput
+   says, most likely the Linux box: it's free, and 29.5 GB of Parquet fits on any of them.
+4. **The manifest is per track, and records facts, not judgements.** No guitar/bass decision in
+   3A. Classification is 3B.
+5. **Classification plan for 3B** (recorded here so the manifest collects what it needs):
+   - Tier 1, deterministic, on every track: GM program, drum flag, note count, pitch range.
+   - Tier 2, fuzzy name matching, on every track: track names against a guitar/bass vocabulary
+     (`gtr`, `dist`, `lead`, `rhythm`, `gitarre`, `guitarra`, …).
+   - Tier 3, TypeSafe Jev (pinned version), only on tracks tiers 1–2 leave unresolved or where
+     they disagree, one request per song with one question per track.
+   - Plus a random audit sample (~2k tier-1/2 tracks) sent to Jev too, and ~300 hand labels as
+     the answer key for all tiers.
+6. **Guitar specialisation is a mix question, not an SFT question.** 3C builds both a guitar
+   corpus and an all-instrument corpus from the manifest; 3D's transfer experiment compares
+   guitar-only with all → guitar. SFT (Phase 5) is for steering with control tokens.
+7. **Code lives in `src/data_prep/`**, with `scripts/` entry points, tests on synthetic MIDI.
 
-- **#30 / #8, val shares songs with train.** The split is by extracted track, so ~82% of val files
-  come from a song with files in train (other guitar parts, other Lakh versions). Every val number
-  so far partly measures recall.
-- **#29, half the extracted MIDIs are empty, and bass parts get in.** Part selection matches
-  "guitar" in music21 part names; 4,318 of 9,040 files have no notes, 211 are bass-named.
-- **#15, output filename collisions** when two parts share a `partName`.
-- **#16, zero-token files** stay in the file lists.
-- **#11, artists with commas in their names are dropped** by `csv.reader`.
-- **#17, the notebook augments val into train** if run.
-- **#18, wrong default paths** in `tokenizer.py` and `midi_extractor.py`.
-- **#19, `scripts/stats.sh`** isn't runnable; replace it with a scripted data report.
-- macOS is case-insensitive, so copying the token corpus to the Mac drops 3 val files whose names
-  differ only in case.
+## Tasks
 
-From the ROADMAP: extraction on symusic with GM program numbers instead of music21 name matching;
-Lakh full (~177k files) and GigaMIDI guitar tracks, deduplicated by note-content hash; an
-all-instrument corpus for pretraining; song-level seeded splits; a versioned corpus with a data
-report; scaling and transfer curves.
+### T1. Fetch GigaMIDI and learn its metadata
 
-From the Phase 2 runs:
+**Status:** todo
 
-- Re-score the T6 checkpoints on a clean, song-level val set, to see how much of 1.46 was recall.
-- **The 50-epoch schedule is LR-starved:** same 30M model and 205M tokens, val 2.294 with the short
-  schedule vs 1.553 at the same point of the long one. An LR sweep at 30M before the scaling runs.
+- `scripts/fetch-gigamidi.sh`: download the pinned revision to `data/raw/gigamidi/` with
+  `huggingface_hub` (resumable), and verify the file list and sizes against the Hub. Needs an HF
+  token for the gated repo (`hf auth login`, done once by the owner on each machine).
+- Explore the metadata table in `playground/gigamidi.ipynb`, and write what we learn to
+  `docs/data/gigamidi.md`:
+  - real file and track counts (the card says both 1.4M and 2.1M files);
+  - fill rates for `artist`, `title`, `audio_text_matches_mbid`, genre columns;
+  - duplicate MD5s, and how many files share an MBID or an artist + title;
+  - GM program distribution, drum categories, `NOMML` (expressive vs quantised);
+  - which source datasets are inside, if the metadata says.
+
+**Acceptance:**
+- [ ] Fetch script downloads, resumes after an interrupt, and verifies.
+- [ ] `docs/data/gigamidi.md` answers the questions above with numbers.
+- [ ] `AGENTS.md` "Data" and `docs/architecture/data-pipeline.md` describe the new raw source.
+
+### T2. The track manifest
+
+**Status:** todo
+
+`src/data_prep/manifest.py`, run by `scripts/build-manifest.sh`. Reads the Parquet shards,
+parses each file's MIDI bytes with symusic, writes one row per track:
+
+- **Identity:** file MD5, track index, source shard, GigaMIDI split.
+- **Claimed:** GM program, drum flag, track name.
+- **Measured:** note count, pitch min / max / median, max and mean polyphony, notes per bar,
+  duration in beats, share of notes on a grid (our own expressiveness check next to `NOMML`).
+- **Hashes:** note-content hash per track (pitch + onset + duration, tempo-normalised) and per
+  file, for 3C's dedup.
+- **Status:** `ok` or the error type and message.
+
+File-level metadata (artist, title, MBID, genre, NOMML) stays in GigaMIDI's table and joins on
+MD5; the manifest doesn't copy it.
+
+Error recovery, each with a test:
+- One output Parquet per input shard, written atomically (tmp + fsync + `os.replace`), and a
+  done-marker. A rerun skips done shards, so killing the run at any point loses at most the
+  shards in flight.
+- A bad file becomes an error row, never an aborted run.
+- Parsing runs in worker processes, so a symusic crash or hang kills one worker, not the run:
+  per-file timeout, the worker is replaced, the file is logged as `timeout` or `crash`.
+- Size guards: files over a byte or note limit are logged as `too_large` and skipped.
+- A run summary (counts by status, throughput, peak memory) is written next to the output.
+
+**Acceptance:**
+- [ ] Tests: good, empty, corrupt, truncated and oversized MIDI; resume after kill; atomic writes;
+      crash/hang isolation.
+- [ ] Manifest schema documented in `docs/data/gigamidi.md`.
+
+### T3. POCs and failure drills (Mac, then Linux box)
+
+**Status:** todo
+
+- Mac: one shard, end to end. Check the numbers by hand on a few songs you know.
+- Linux box: setup with `scripts/setup.sh`, then ~10% of GigaMIDI. Measure files/s, memory per
+  worker, output size.
+- Drills: `kill -9` mid-run and resume; a corrupt shard; a full disk; a file that hangs the
+  parser; two runs started at once on the same output.
+- Fix what breaks; each failure found gets a test.
+- Decide where the full run goes from the measured throughput, and record it here.
+
+**Acceptance:**
+- [ ] Every drill recovers without a manual cleanup step.
+- [ ] Throughput and full-run estimate recorded in the journal.
+
+### T4. Full manifest and data report v0
+
+**Status:** todo
+
+- Run the manifest on all of GigaMIDI.
+- `src/data_prep/report.py` (`scripts/data-report.sh`), writing Markdown + JSON:
+  - files and tracks by status, errors by type;
+  - tracks by GM program family, drum category, expressive vs quantised;
+  - exact duplicates by file MD5 and by note hash, at file and track level;
+  - MBID / artist + title coverage, genre mix;
+  - **estimated tokens:** notes × tokens-per-note measured on a sample with the current REMI+BPE
+    tokenizer, for guitar-program tracks (24–31) and for all non-drum tracks, before and after
+    exact dedup;
+  - the Chinchilla check: estimated unique tokens vs ~150M unique for 30M params.
+- The report replaces `scripts/stats.sh` (#19).
+- Copy the manifest and report to the Studio and Drive. The manifest gets a version id (hash
+  of revision + code version + settings) recorded in the report.
+
+**Acceptance:**
+- [ ] Full manifest, with fewer than ~1% of files in `timeout` / `crash` (otherwise investigate).
+- [ ] Data report v0 committed to `docs/data/`, numbers in the journal.
+- [ ] #19 marked fixed.
 
 ## Open questions
 
-- Scope of one PR: fix the guitar corpus (extractor, split, report) first, or also grow it (Lakh
-  full, GigaMIDI) and add the all-instrument corpus?
-- What defines a "song" for the split and for dedup: Lakh's MD5 per file, artist + title with
-  version suffixes stripped, or a note-content hash?
-- Guitar detection: GM programs 24–31 only, or also part names for files with wrong programs?
-- Which experiments close the phase: the 30M LR sweep, re-scoring, a small scaling-law grid?
+- Where does the full manifest live long-term: Linux box as primary, Studio and Drive as
+  copies? Decide after T3.
+- Size limits for `too_large`: set from T1's distribution of file sizes and note counts.
+- Keep the raw Parquet on the Studio too, or only the manifest and later corpora?
+
+## Out of scope (later stories)
+
+- Labels (guitar / bass / other, lead / rhythm), TypeSafe, labelling page: **3B**.
+- Song identity, near-dup, song-level split, corpora, tokenizer retraining: **3C**.
+- Training, re-scoring, LR sweep, scaling and transfer: **3D**.
