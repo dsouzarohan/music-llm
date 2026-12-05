@@ -14,3 +14,4 @@ code, and any numbers we measured.
 | [RoPE](rope.md) | Rotate q and k by position so attention scores depend only on distance |
 | [KV cache](kv-cache.md) | Keep old tokens' keys and values so generation processes one token per step |
 | [MIDI tokenization](midi-tokenization.md) | MIDI messages, channels, and how time works in MIDI |
+| [NOMML](nomml.md) | The rhythmic grid the typical note sits on; 12 = played by a human, not typed into a grid |
