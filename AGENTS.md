@@ -80,17 +80,19 @@ src/utils/config.py                       TOML run spec -> argparse defaults
 src/utils/metrics.py                      FLOPs/token, GPU peak FLOPs, MFU
 src/utils/hyperparameters.py              default hparams (CLI defaults for train.py)
 configs/*.toml                            run specs (smoke, colab-186m-jan2026, ablation-30m-*, t6-*)
+src/data_prep/fetch.py                    GigaMIDI download at a pinned revision + verification
 src/utils/midi_extractor.py               Lakh MIDI -> per-guitar-track .mid (music21)
 src/utils/tokenizer.py                    split -> augment -> train BPE -> tokenize to JSON
 src/utils/data/random_guitar_seq_dataset.py   default dataset: random windows
 src/utils/data/guitar_dataset.py          sliding-window dataset (--use_guitar_ds)
-playground/*.ipynb                        exploration + inference (model_run.ipynb)
+playground/*.ipynb                        exploration + inference (model_run.ipynb, gigamidi.ipynb)
 tests/                                    pytest suite; tests/synthetic.py writes a fake token corpus
 scripts/setup.sh                          uv sync --locked
 scripts/verify.sh                         the gate: pytest, including an end-to-end smoke train
 scripts/train.sh                          train from a config: scripts/train.sh <config.toml> [flags]
 scripts/smoke-train.sh                    configs/smoke.toml on a synthetic corpus
 scripts/colab.sh                          Colab session over SSH: new/setup/train/queue/logs/status/fetch/pull/ssh/stop
+scripts/fetch-gigamidi.sh                 download + verify GigaMIDI v2.0.0 into data/raw/gigamidi/ (resumable)
 scripts/build-corpus.sh                   rebuild the corpus from data/music: extract (parallel) -> tokenize (destructive)
 scripts/lightning.sh                      Lightning Studio over SSH: start/switch/setup/build/push/train/queue/logs/status/fetch/ssh/stop
 scripts/sync-runs.sh                      copy run and log folders to Drive every N s while a job runs
@@ -156,7 +158,15 @@ scripts/smoke-train.sh           # just the tiny training run, output to the ter
 
 ## Data
 
-`data/` is gitignored. The canonical corpus lives on the **Lightning Studio** at
+`data/` is gitignored.
+
+**From Phase 3 on, the raw source is GigaMIDI v2.0.0** (Hugging Face `Metacreation/GigaMIDI`, gated,
+CC BY-NC 4.0), about 2.1M MIDI files including Lakh. `scripts/fetch-gigamidi.sh` downloads a pinned
+revision to `data/raw/gigamidi/` (~10 GB) and verifies it. It needs `uv run hf auth login` once per
+machine. What's in it: `docs/data/gigamidi.md`. The Lakh Clean corpus below is what every result
+up to Phase 2 used.
+
+**Lakh Clean (Phase 1–2).** The canonical corpus lives on the **Lightning Studio** at
 `/teamspace/studios/this_studio/data`, built there from raw Lakh MIDI Clean (`data/music/`,
 `data/lists/`) by `scripts/build-corpus.sh` (`scripts/lightning.sh build`). Each build records how
 it was made in `data/tokenized/config/corpus.json`. The settings are 147 listed artists, vocab 3500

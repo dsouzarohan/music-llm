@@ -11,6 +11,8 @@ dependencies = [
     "music21>=9.3",
     "numpy>=2.2",
     "tqdm>=4.67",
+    "pyarrow>=26.0.1",
+    "polars>=2.2.0",
 ]
 
 [dependency-groups]

@@ -18,6 +18,7 @@ How the system works today. Update these when the code changes.
 |---|---|
 | [architecture/model-and-training.md](architecture/model-and-training.md) | Model structure, relative attention, the parameter-count formula, training loop, checkpoints, inference, change history |
 | [architecture/data-pipeline.md](architecture/data-pipeline.md) | Extraction, tokenization, augmentation, splits, datasets, corpus sizes, how to rebuild the data |
+| [data/gigamidi.md](data/gigamidi.md) | GigaMIDI v2.0.0: fetching it, schema, counts, fill rates, instruments, sizes (Phase 3 source) |
 | [architecture/scaling.md](architecture/scaling.md) | Current model size, run history, the parameters-vs-data analysis |
 
 ## Guides
