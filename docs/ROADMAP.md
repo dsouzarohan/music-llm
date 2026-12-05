@@ -11,8 +11,8 @@ CLaMP-DPO) is the reference recipe. The current bottleneck is data, not compute.
 | # | Phase | Status |
 |---|---|---|
 | 1 | Foundations | **done** 2026-11-08: baseline val 3.498 (`docs/journal/2026-11-08.md`) |
-| 2 | Modern block and small rebaseline | next |
-| 3 | Data at scale | planned |
+| 2 | Modern block and small rebaseline | **done** 2026-12-03: modern block; 30M ≈ 186M at equal compute, data-bound (`docs/journal/2026-12-03.md`) |
+| 3 | Data at scale | next |
 | 4 | Guitar tokenizer | planned |
 | 5 | Transfer and SFT | planned |
 | 6 | Preference tuning and RL | planned |
@@ -34,9 +34,10 @@ Make the training code trustworthy and verifiable before changing what it does.
 
 Bring the block up to current practice and find out whether depth or data is the bottleneck.
 
-- Compute: move training to Lightning.ai (SSH, persistent disk). A generic `scripts/remote.sh`
-  over SSH (sync, launch detached, logs, fetch) plus `docs/lightning.md`; copy the corpus from
-  Drive once. Colab stays usable while its credits last.
+- Compute: Lightning.ai Studio over SSH (`scripts/lightning.sh`, persistent disk), with Colab
+  (`scripts/colab.sh`) as the fallback.
+- Run layout by date (`runs/<date>/<time>-<name>/checkpoints/{best,last}.pt`), snapshot
+  retention and atomic saves.
 - RoPE in place of absolute pos-emb + skewed `rel_bias`; `scaled_dot_product_attention` on
   `(B,H,T,D)`; RMSNorm with QK-norm; SwiGLU; tied embeddings; weight-decay groups. This also
   removes the per-head `tril` buffers (#26) and the Python head loop (#23).
@@ -49,19 +50,32 @@ Bring the block up to current practice and find out whether depth or data is the
 
 **Learn:** the RoPE derivation, FlashAttention, MFU.
 
+**Result (2026-12-03):** the full modern block (RoPE, RMSNorm + QK-norm, SwiGLU, tied embeddings)
+won the 30M ablations. At the baseline's compute (~3.2e17 FLOPs), 30M and 144M modern models tie
+(val 1.468 vs 1.458), and the 30M one gets there on a quarter of the compute, then overfits. Both
+overfit after a few passes over the ~46M training tokens: data is the bottleneck, not size.
+
 ## 3. Data at scale
 
 Grow the corpus 20–40× and measure what each source contributes.
+
+- Compute: run extraction and tokenization on the Lightning Studio too, so the corpus is built where
+  it's trained on.
 
 - Extraction on symusic using GM program numbers, replacing music21 name matching. Replace
   `scripts/stats.sh` with a scripted data report.
 - Lakh MIDI full (~177k files) and GigaMIDI guitar tracks; dedupe by note-content hash.
 - An **all-instrument corpus** for pretraining. On Lakh Clean, non-drum instruments have 2.8×
   as many notes as guitar alone.
-- Song-level, seeded splits.
+- Song-level, seeded splits (#30): today ~82% of val files share a song with train. Re-score the
+  Phase 2 checkpoints on the clean split to see how much of their val loss was recall.
+- Skip empty extracted parts and bass parts (#29).
 - Request DadaGP access. It is available on request from the authors, for research use.
 - **Transfer experiment:** guitar-only vs all-instruments → guitar, at equal compute.
 - Fit a small scaling law: 3–4 model sizes × 2–3 data sizes.
+- A learning-rate sweep at 30M. With the same 205M tokens, the 50-epoch T5 schedule ended at val
+  2.294 and the 325-epoch one was at 1.553 by epoch 49, while its LR was still near peak: 3e-4
+  with a short schedule is too little learning.
 - Only consider a FreeMIDI scraper after these sources are exhausted, and check its ToS and
   robots.txt first.
 
@@ -79,6 +93,7 @@ Represent what makes guitar sound like guitar.
 - Tab-native tokens (string, fret, slide, palm mute) on DadaGP / PyGuitarPro.
 - Ablation: RoPE per musical attribute (onset, pitch class, octave, duration, string),
   following Moonbeam.
+- Before it: the Phase 2 T5 probe, splitting RoPE q/k energy by frequency band per token type.
 - Prototype in Python. Port the hot path to Rust (PyO3 + maturin) once the format is stable.
 
 **Exit:** a tokenizer whose encode → decode round trip keeps bends and techniques, and a model

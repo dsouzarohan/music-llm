@@ -4,6 +4,7 @@ import logging
 import argparse
 from pathlib import Path
 import shutil
+import signal
 
 import music21 as m21
 
@@ -83,12 +84,15 @@ LOG_COLUMNS = [
 def ensure_log_file():
     """Create log CSV with header if it doesn't exist"""
     LOGS_FOLDER.mkdir(parents=True, exist_ok=True)
-    if not TRACK_LOG_FILE.exists():
-        with open(TRACK_LOG_FILE, 'w', newline='', encoding='utf-8') as f:
-            writer = csv.DictWriter(f, fieldnames=LOG_COLUMNS,
-                                    quoting=csv.QUOTE_ALL,
-                                    escapechar='\\')
-            writer.writeheader()
+    try:
+        f = open(TRACK_LOG_FILE, 'x', newline='', encoding='utf-8')  # exclusive create: one batch writes the header
+    except FileExistsError:
+        return
+    with f:
+        writer = csv.DictWriter(f, fieldnames=LOG_COLUMNS,
+                                quoting=csv.QUOTE_ALL,
+                                escapechar='\\')
+        writer.writeheader()
 
 def load_existing_log_status():
     """
@@ -138,10 +142,10 @@ def process_song(artist_name, midi_file_name, resume_status, midi_output_dir):
     """
     key = (artist_name, midi_file_name)
 
-    # Resume: if we already have a success/no_guitar_tracks entry, skip
+    # Resume: skip songs that finished or timed out before
     existing_status = resume_status.get(key)
 
-    if existing_status in ("success", "no_guitar_tracks"):
+    if existing_status in DONE_STATUSES:
         logging.info(
             "Skipping already processed song: %s | %s (status=%s)",
             artist_name,
@@ -192,7 +196,7 @@ def process_song(artist_name, midi_file_name, resume_status, midi_output_dir):
             logging.info("No instrument partition for %s", song_path)
             log_track_result(
                 artist=artist_name,
-                song_file=-midi_file_name,
+                song_file=midi_file_name,
                 song_name=song_name,
                 status="no_guitar_tracks_error"
             )
@@ -232,20 +236,20 @@ def process_song(artist_name, midi_file_name, resume_status, midi_output_dir):
                             error_message=str(e)
                         )
 
-            if wrote_any_guitar:
-                log_track_result(
-                    artist=artist_name,
-                    song_file=midi_file_name,
-                    song_name=song_name,
-                    status="success",
-                )
-            else:
-                log_track_result(
-                    artist=artist_name,
-                    song_file=midi_file_name,
-                    song_name=song_name,
-                    status="no_guitar_tracks_error"
-                )
+        if wrote_any_guitar:
+            log_track_result(
+                artist=artist_name,
+                song_file=midi_file_name,
+                song_name=song_name,
+                status="success",
+            )
+        else:
+            log_track_result(
+                artist=artist_name,
+                song_file=midi_file_name,
+                song_name=song_name,
+                status="no_guitar_tracks_error"
+            )
     except Exception as e:
         logging.exception("Unexpected processing error for %s", song_path)
         log_track_result(
@@ -261,7 +265,18 @@ def process_song(artist_name, midi_file_name, resume_status, midi_output_dir):
 # Artist-level processing
 # --------------------------------------------------------------------------------------
 
-def process_artist(artist_name, resume_status, midi_output_dir):
+DONE_STATUSES = ("success", "no_guitar_tracks_error", "timeout_error")
+
+
+class SongTimeout(BaseException):
+    """Raised by SIGALRM when one song runs past --song-timeout. Not caught by `except Exception`."""
+
+
+def _raise_timeout(signum, frame):
+    raise SongTimeout
+
+
+def process_artist(artist_name, resume_status, midi_output_dir, song_timeout=0):
     artist_path = BASE_MUSIC_PATH / artist_name
     if not artist_path.exists():
         logging.warning("Artist folder does not exist, skipping: %s", artist_path)
@@ -272,13 +287,28 @@ def process_artist(artist_name, resume_status, midi_output_dir):
     ]
     logging.info("%d MIDI files found for %s", len(artist_midi_files), artist_name)
 
+    signal.signal(signal.SIGALRM, _raise_timeout)
     for midi_file_name in artist_midi_files:
-        process_song(
-            artist_name=artist_name,
-            midi_file_name=midi_file_name,
-            resume_status=resume_status,
-            midi_output_dir=midi_output_dir
-        )
+        signal.alarm(song_timeout)  # 0 disables the timeout
+        try:
+            process_song(
+                artist_name=artist_name,
+                midi_file_name=midi_file_name,
+                resume_status=resume_status,
+                midi_output_dir=midi_output_dir
+            )
+        except SongTimeout:
+            logging.warning("Timed out after %ds, skipping %s | %s", song_timeout, artist_name, midi_file_name)
+            log_track_result(
+                artist=artist_name,
+                song_file=midi_file_name,
+                song_name=midi_file_name.split(".mid")[0].replace("_", " "),
+                status="timeout_error",
+                error_type="SongTimeout",
+                error_message=f"parsing took longer than {song_timeout}s",
+            )
+        finally:
+            signal.alarm(0)
 
 # --------------------------------------------------------------------------------------
 # CLI & main
@@ -323,8 +353,15 @@ def parse_args():
         action="store_true",
         help=(
             "Resume from existing log: skip songs already logged as "
-            "success or no_guitar_tracks"
+            "success, no_guitar_tracks_error or timeout_error"
         ),
+    )
+
+    parser.add_argument(
+        "--song-timeout",
+        type=int,
+        default=120,
+        help="Seconds one song may take before it's logged as timeout_error and skipped (0: no limit)",
     )
     return parser.parse_args()
 
@@ -366,7 +403,8 @@ def main():
             process_artist(
                 artist_name=artist,
                 resume_status=resume_status,
-                midi_output_dir=midi_output_dir
+                midi_output_dir=midi_output_dir,
+                song_timeout=args.song_timeout,
             )
         except Exception:
             # Artist-level guard: even if something happens, we move to the next artist

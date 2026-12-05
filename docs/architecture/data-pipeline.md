@@ -102,7 +102,17 @@ The split is **per track, not per song**. Songs often have 2–5 guitar parts, f
 `November_Rain.1…4` and `November_Rain_CLEAN_GTR`, so different parts of the same song land on
 both sides of the split. Val loss is therefore optimistic. This is listed in `docs/known-issues.md`.
 
-`tokenizer.py` re-shuffles with no seed and deletes the old split on every run.
+`tokenizer.py` sorts the guitar MIDIs and shuffles them with `--seed` (default 0), so the same
+`data/midi` and seed give the same split. It still deletes the old split on every run. Corpora
+built before 2026-11-29 (the Drive copy) used an unseeded shuffle.
+
+Each build writes `tokenized/config/corpus.json`: the git commit, seed, vocab, split ratio,
+tokenizer args, augmentation offsets, miditok version and file counts.
+
+Every training run records the corpus in its `config.json` under `data` (`src/utils/corpus.py`):
+content fingerprints of the val set, train set and tokenizer, plus the `corpus.json` record. Val
+losses are comparable only between runs with the same `val_set`. `--resume` refuses a checkpoint
+whose `val_set` differs from the current corpus.
 
 ## 6. Datasets (`src/utils/data/`)
 
@@ -132,6 +142,9 @@ The local copy also has stale data. These items are leftovers from older pipelin
 - 8 files that tokenize to 0 tokens
 
 ## Reproducing from scratch
+
+The scripted way is `scripts/build-corpus.sh` (on the Studio: `scripts/lightning.sh build`). It
+runs steps 2 and 3 with the extractor in parallel artist batches. The manual steps:
 
 1. Put Lakh MIDI Clean in `data/music/`, and the lists in `data/lists/`.
 2. Extract the guitar tracks:

@@ -29,8 +29,12 @@ diffs readable.
     squash-merge. The PR title is the squash commit, so write it as a Conventional Commit.
 - **`docs/known-issues.md`** lists bugs with file:line. Tasks reference issues by number.
   When you fix one, mark it fixed there.
+- **`docs/learnings/`** holds plain-language notes on concepts, one file per concept, indexed in
+  its README. When the owner asks for a concept to be explained, offer to add or update a note.
 - **`docs/journal/`** is the dated project log, one file per entry. Add an entry when a session
   produces results worth remembering, such as a training run, a finding or a decision.
+  Write it in a relaxed, non-technical tone, but always cover testing, architecture, training
+  and inference numbers: see `docs/journal/AGENTS.md`.
 
 ## Harness principles
 
@@ -60,13 +64,13 @@ uv run jupyter lab           # playground notebooks (dev group, installed by def
 ## Layout
 
 ```
-src/model/model.py                        MusicTransformer, RelativeHead (+ unused Head)
+src/model/model.py                        MusicTransformer, Attention (Huang or RoPE), block switches
 src/utils/train.py                        training entry point: parse_args() + train(args)
 src/utils/checkpoint.py                   save_checkpoint / load_checkpoint (one schema)
 src/utils/config.py                       TOML run spec -> argparse defaults
 src/utils/metrics.py                      FLOPs/token, GPU peak FLOPs, MFU
 src/utils/hyperparameters.py              default hparams (CLI defaults for train.py)
-configs/*.toml                            run specs (smoke, colab-186m-jan2026)
+configs/*.toml                            run specs (smoke, colab-186m-jan2026, ablation-30m-*, t6-*)
 src/utils/midi_extractor.py               Lakh MIDI -> per-guitar-track .mid (music21)
 src/utils/tokenizer.py                    split -> augment -> train BPE -> tokenize to JSON
 src/utils/data/random_guitar_seq_dataset.py   default dataset: random windows
@@ -77,7 +81,11 @@ scripts/setup.sh                          uv sync --locked
 scripts/verify.sh                         the gate: pytest, including an end-to-end smoke train
 scripts/train.sh                          train from a config: scripts/train.sh <config.toml> [flags]
 scripts/smoke-train.sh                    configs/smoke.toml on a synthetic corpus
-scripts/colab.sh                          Colab session: new/setup/train/logs/status/fetch/stop
+scripts/colab.sh                          Colab session over SSH: new/setup/train/queue/logs/status/fetch/pull/ssh/stop
+scripts/build-corpus.sh                   rebuild the corpus from data/music: extract (parallel) -> tokenize (destructive)
+scripts/lightning.sh                      Lightning Studio over SSH: start/switch/setup/build/push/train/queue/logs/status/fetch/ssh/stop
+scripts/sync-runs.sh                      copy run and log folders to Drive every N s while a job runs
+scripts/queue.sh                          run a queue file (configs/queues/*.txt): python -m commands in order
 .github/workflows/verify.yml              CI: setup.sh + verify.sh on ubuntu
 scripts/stats.sh                          grep/awk snippets for the extraction log (legacy, to be replaced; leave as is)
 docs/                                     plan, roadmap, architecture, journal; see docs/README.md
@@ -90,22 +98,24 @@ Run everything **from the repo root**. Modules import `src.*`, so `python -m` fr
 is the only invocation that resolves cleanly.
 
 ```bash
-# Train from a run spec; flags override it. Output goes to data/runs/<timestamp>-<name>/
+# Train from a run spec; flags override it. Output goes to data/runs/<YYYY-MM-DD>/<HHMM>-<name>/
+# (config.json, metrics.jsonl, checkpoints/{best,last,epoch_NNN}.pt)
 scripts/train.sh configs/smoke.toml --data_root data --vocab_size 3000
-scripts/train.sh configs/smoke.toml --resume data/runs/<run>/epoch_5.pt   # exact resume
+scripts/train.sh configs/smoke.toml --resume data/runs/<date>/<run>   # exact resume from checkpoints/last.pt
 
-# Real runs happen on Colab: see docs/colab.md
-scripts/colab.sh train configs/colab-186m-jan2026.toml
+# Real runs happen on the Lightning Studio: see docs/lightning.md (Colab fallback: docs/colab.md)
+BRANCH=<branch> scripts/lightning.sh setup
+scripts/lightning.sh train configs/t6-30m-equal-compute.toml
 
 # Tiny smoke run on the local snapshot instead of synthetic tokens
 scripts/smoke-train.sh --data_root data --vocab_size 3000
 ```
 
-`tokenizer.py` and `midi_extractor.py` are **destructive**:
+`tokenizer.py`, `midi_extractor.py` and `scripts/build-corpus.sh` are **destructive**:
 
 - `tokenizer.py` deletes `data/splits`, `train-midi`, `val-midi`, `augmented` and `tokenized`
-  at import time.
-- The tokenizer's split is unseeded, so a rerun produces a different split.
+  at import time. Its split is seeded (`--seed`, default 0).
+- `build-corpus.sh` also deletes `data/midi` and the extraction log before rebuilding.
 
 Don't run either one unless the task is explicitly to regenerate data.
 
@@ -129,21 +139,23 @@ scripts/smoke-train.sh           # just the tiny training run, output to the ter
 
 ## Where things run
 
-**Extraction, tokenization and training all run on cloud GPUs (Colab)**, not locally. See
-`docs/colab.md`. Local machines are for editing code, smoke tests and tiny-model debugging:
+**Extraction, tokenization and training all run on cloud GPUs**, not locally: a Lightning.ai Studio
+(`docs/lightning.md`), with Colab as the fallback (`docs/colab.md`). Local machines are for editing code, smoke tests and tiny-model debugging:
 
 - an Apple Silicon Mac (MPS)
 - a Linux box with an RTX 5070 Ti 16 GB (journal paths `/home/piffs/...`)
 
 ## Data
 
-`data/` is gitignored. The canonical corpus lives on Google Drive at
-`MyDrive/Projects/music-llm/data`, and that is the only copy the pipeline updates. It holds:
+`data/` is gitignored. The canonical corpus lives on the **Lightning Studio** at
+`/teamspace/studios/this_studio/data`, built there from raw Lakh MIDI Clean (`data/music/`,
+`data/lists/`) by `scripts/build-corpus.sh` (`scripts/lightning.sh build`). Each build records how
+it was made in `data/tokenized/config/corpus.json`. The settings are 147 listed artists, vocab 3500
+and seed 0.
 
-- 143 artists
-- 8,410 guitar MIDIs
-- about 49M training tokens
-- vocab 3500
+Google Drive (`MyDrive/Projects/music-llm/data`) holds the earlier corpus: 143 artists, 8,410
+guitar MIDIs, ~49M training tokens, vocab 3500, with an unseeded split. Every result up to Phase 2
+T5 used it. Val losses from the two corpora aren't comparable, because their val sets differ.
 
 The local `data/` is a **frozen, stale snapshot** from before extraction moved to the VM:
 
@@ -161,9 +173,10 @@ as representative, and don't "fix" it to match Drive.
 - Conventional Commits. No `Co-Authored-By: Claude` trailer and no "Generated with Claude Code"
   line.
 - When a change affects training dynamics, put before/after `val_loss` and `ppl` in the
-  commit message, with the config used. Compare val losses only on the fixed val set
-  (post-T4 runs); earlier numbers used random val windows.
+  commit message, with the config used. Compare val losses only between runs with the same
+  `data.val_set` in their `config.json`. Runs before Phase 1 T4 used random val windows, and runs
+  without a `data` field used the old Drive corpus.
 - **Changes that invalidate checkpoints:** some architecture changes make old checkpoints
   unusable, for example init, activation, norm placement, or new parameters. Call that out
-  explicitly. The owner resumes runs from `best.pt`, so they need to know.
+  explicitly. The owner resumes runs from `last.pt` and samples from `best.pt`, so they need to know.
 - Keep `src/utils/hyperparameters.py` as the single source of CLI defaults.

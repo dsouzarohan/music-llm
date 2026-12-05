@@ -1,5 +1,8 @@
+import json
 import random
 import shutil
+import subprocess
+from importlib.metadata import version
 
 from miditok import REMI, TokenizerConfig
 from miditok.data_augmentation import augment_dataset
@@ -14,10 +17,12 @@ from src.utils.hyperparameters import VOCAB_SIZE
 parser = argparse.ArgumentParser()
 parser.add_argument("--data_root", type=str, default="../../data/")
 parser.add_argument("--vocab_size", type=int, default=VOCAB_SIZE, help="Vocabulary size")
+parser.add_argument("--seed", type=int, default=0, help="Seed for the train/val split")
 args = parser.parse_args()
 
 # TODO: Our TokenizerConfig also contain configurations that can be seen as hyperparameters, for now keeping it to the bare minimum
-config = TokenizerConfig(num_velocities=16, use_chords=True, use_programs=True, use_rests=True)
+TOKENIZER_ARGS = dict(num_velocities=16, use_chords=True, use_programs=True, use_rests=True)
+config = TokenizerConfig(**TOKENIZER_ARGS)
 tokenizer = REMI(config)
 
 # Define paths
@@ -47,9 +52,9 @@ for folder in [splits_folder, train_midi_folder, val_midi_folder, augmented_fold
 # vocab size
 vocab_size = args.vocab_size
 
-# all MIDIs
-all_orig_midis = list(midi_folder.glob("*.mid"))
-random.shuffle(all_orig_midis)
+# all MIDIs, sorted so the seeded shuffle doesn't depend on directory order
+all_orig_midis = sorted(midi_folder.glob("*.mid"))
+random.Random(args.seed).shuffle(all_orig_midis)
 
 TRAINING_SPLIT = 0.6
 split = int(len(all_orig_midis) * TRAINING_SPLIT)
@@ -81,16 +86,13 @@ for midi_path in val_midis:
 # Data augmentation to increase dataset size and variability
 # This will help us with generalization and overfitting
 
-augment_dataset(
-    data_path=train_midi_folder,
+AUGMENTATION = dict(
     pitch_offsets=[-12, 12],
     velocity_offsets=[-4, 5],
-    duration_offsets=[-0.5, 1],
-    all_offset_combinations=False,  # flip to True if you want Cartesian combos
-    out_path=augmented_folder,  # write augmented JSONs here
-    # duration_in_ticks=False,          # default: offsets are in beats
-    # restrict_on_program_tessitura=True  # default: keeps pitches in instrument range
+    duration_offsets=[-0.5, 1],  # in beats
+    all_offset_combinations=False,
 )
+augment_dataset(data_path=train_midi_folder, out_path=augmented_folder, **AUGMENTATION)
 
 train_midi_paths = list(augmented_folder.glob("*.mid"))
 val_midi_paths = list(val_midi_folder.glob("*.mid"))
@@ -121,3 +123,31 @@ tokenizer.tokenize_dataset(
     overwrite_mode=True
 )
 print(f"Tokenized val {len(val_midi_paths)} MIDIs to {val_tok_folder}")
+
+
+def git_commit():
+    try:
+        return subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+# record of how this corpus was built
+corpus = {
+    "git_commit": git_commit(),
+    "seed": args.seed,
+    "vocab_size": vocab_size,
+    "training_split": TRAINING_SPLIT,
+    "tokenizer_args": TOKENIZER_ARGS,  # full config: config/tokenizer.json
+    "augmentation": AUGMENTATION,
+    "miditok": version("miditok"),
+    "files": {
+        "midi": len(all_orig_midis),
+        "train_midi": len(train_midis),
+        "val_midi": len(val_midis),
+        "train_tokenized": len(list(train_tok_folder.glob("*.json"))),
+        "val_tokenized": len(list(val_tok_folder.glob("*.json"))),
+    },
+}
+(tokenized_folder / "config/corpus.json").write_text(json.dumps(corpus, indent=2, default=str))
+print(f"Wrote {tokenized_folder / 'config/corpus.json'}")
