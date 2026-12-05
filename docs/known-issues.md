@@ -28,15 +28,15 @@ order.
 ## Data
 
 8. **Train/val leakage.** The split is per track, so different guitar parts of one song land in
-   both sets (`tokenizer.py:51-79`).
+   both sets (`tokenizer.py:51-79`). Measured on the rebuilt corpus in #30: ~82% of val files.
 9. **Fixed for the split** (PR #5, Phase 2: `--seed`, sorted file list). **Unseeded split.** `tokenizer.py` deletes and rebuilds `splits/`, `train-midi/`,
    `val-midi/`, `augmented/` and `tokenized/` **at import time**, with an unseeded shuffle.
 10. **Fixed** (PR #4). **Val windows are random every epoch** (400 samples), so val loss is noisy.
 11. **Artists with commas in their names are dropped** by `csv.reader`
     (`midi_extractor.py:46-68`).
-12. **`midi_extractor.py:195`:** `song_file=-midi_file_name` is a unary minus on a str, which
+12. **Fixed** (PR #5, Phase 2). **`midi_extractor.py:195`:** `song_file=-midi_file_name` is a unary minus on a str, which
     raises TypeError.
-13. **Log block indented inside the `for part` loop** (`midi_extractor.py:235-248`). It logs one
+13. **Fixed** (PR #5, Phase 2: one row per song, after all parts). **Log block indented inside the `for part` loop** (`midi_extractor.py:235-248`). It logs one
     row per part, and can log `no_guitar_tracks_error` before a later guitar part is found.
 14. **Fixed** (PR #5, Phase 2: `DONE_STATUSES`). **Resume checks the wrong status.** It looks for `"no_guitar_tracks"`, but the code writes
     `"no_guitar_tracks_error"`, so no-guitar songs are retried on every resume.

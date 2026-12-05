@@ -12,7 +12,7 @@ CLaMP-DPO) is the reference recipe. The current bottleneck is data, not compute.
 |---|---|---|
 | 1 | Foundations | **done** 2026-11-08: baseline val 3.498 (`docs/journal/2026-11-08.md`) |
 | 2 | Modern block and small rebaseline | **done** 2026-12-03: modern block; 30M ≈ 186M at equal compute, data-bound (`docs/journal/2026-12-03.md`) |
-| 3 | Data at scale | next |
+| 3 | Data at scale | **planning** (`docs/PLAN.md`) |
 | 4 | Guitar tokenizer | planned |
 | 5 | Transfer and SFT | planned |
 | 6 | Preference tuning and RL | planned |
