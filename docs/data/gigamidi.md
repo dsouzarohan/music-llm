@@ -29,7 +29,8 @@ scripts/fetch-gigamidi.sh --verify-only --sha256
   sha256, and when it was verified.
 - **How resume behaves:** downloads go through Xet, which writes a file only once it is complete.
   Killing the fetch loses the file in flight (up to ~1.1 GB), but the files already finished are
-  kept, and a rerun skips them. On the Mac it ran at about 5 MB/s, roughly 35 min for the full set.
+  kept, and a rerun skips them. The full fetch on the Mac took 21 min (~8 MB/s), and all 17 files
+  passed `--sha256` (2026-12-05).
 
 ## Counts: 1.4M or 2.1M files?
 
@@ -183,4 +184,7 @@ tempo-normalised note hash in T2 has to handle this.
 - File and track totals per split. Confirm ~2.14M files and ~6.9M tracks.
 - Whether the fill rates and the drum share above hold across all shards.
 - The GM program distribution on a larger, cross-shard sample.
-- The metadata CSV: its columns, whether it has a source-dataset column, and how it joins on MD5.
+- The metadata CSV: whether its rows match the Parquet one to one on MD5. Its header has the same
+  columns as the Parquet minus `music`, plus `file_path`
+  (`./Final_GigaMIDI_V1.1_Final/training-V1.1-80%/no-drums/4/<md5>.mid`). That path gives the v1.1
+  split and `Type`, not the source dataset, so **no column says which subset a file came from**.

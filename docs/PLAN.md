@@ -47,7 +47,7 @@ its rows into songs and splits, corpora are filters over it.
 
 ### T1. Fetch GigaMIDI and learn its metadata
 
-**Status:** todo
+**Status:** in progress. The fetch and the one-shard exploration are done. The full-set counts wait on the owner's go.
 
 - `scripts/fetch-gigamidi.sh`: download the pinned revision to `data/raw/gigamidi/` with
   `huggingface_hub` (resumable), and verify the file list and sizes against the Hub. Needs an HF
@@ -61,9 +61,9 @@ its rows into songs and splits, corpora are filters over it.
   - which source datasets are inside, if the metadata says.
 
 **Acceptance:**
-- [ ] Fetch script downloads, resumes after an interrupt, and verifies.
+- [x] Fetch script downloads, resumes after an interrupt (per file: Xet writes whole files), and verifies.
 - [ ] `docs/data/gigamidi.md` answers the questions above with numbers.
-- [ ] `AGENTS.md` "Data" and `docs/architecture/data-pipeline.md` describe the new raw source.
+- [x] `AGENTS.md` "Data" and `docs/architecture/data-pipeline.md` describe the new raw source.
 
 ### T2. The track manifest
 
