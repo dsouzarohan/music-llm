@@ -146,7 +146,8 @@ Linux-specific parts (spawned workers, `flock`).
 
 **Acceptance:**
 - [x] Full manifest, with fewer than ~1% of files in `timeout` / `crash` (otherwise investigate). 0 of
-      2,136,218; manifest version `8ad12b32c86f`.
+      2,136,218; manifest version `3181cb11032c`
+      (rebuilt after the code review's fixes).
 - [ ] Data report v0 committed to `docs/data/`, numbers in the journal.
 - [x] #19 marked fixed.
 

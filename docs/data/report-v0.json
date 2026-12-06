@@ -1,26 +1,28 @@
 {
   "name": "v0",
-  "generated": "2026-12-06T08:14:02+00:00",
+  "generated": "2026-12-06T14:23:50+00:00",
   "version": {
-    "id": "8ad12b32c86f",
+    "id": "3181cb11032c",
     "revision": "5de331cc8c268f5ccc387731239cfc9cd0a6e17f",
-    "code_sha256": "33efcabf2eccdafa2dadf2befe51d8b716653a02e165342e8dda81622e8c7806",
+    "code_sha256": "e89e6a8b47e1da1f119b8867883ea0c8a64bfd630d30761d2258ba4fe5f46aa6",
     "settings": {
       "limit": null,
       "max_bytes": 16777216,
       "max_notes": 500000,
-      "parser": "src.data_prep.manifest:measure",
-      "timeout_s": 10.0
+      "parser": "src.data_prep.manifest:measure"
     },
+    "timeouts": [
+      10.0
+    ],
     "shards": 14
   },
   "statuses": {
     "files": 2136218,
-    "rows": 6891728,
+    "rows": 6891748,
     "by_status": {
-      "ok": 2098818,
+      "ok": 2098820,
       "empty": 37271,
-      "parse_error": 128,
+      "parse_error": 126,
       "too_large": 1
     },
     "errors": [
@@ -41,11 +43,6 @@
       },
       {
         "status": "parse_error",
-        "kind": "truncated: header declares N tracks, found N",
-        "files": 3
-      },
-      {
-        "status": "parse_error",
         "kind": "truncated: file ends inside track chunk N's header",
         "files": 3
       },
@@ -53,6 +50,11 @@
         "status": "parse_error",
         "kind": "RuntimeError: MiniMidi: Division type is not ticks per quarter!",
         "files": 2
+      },
+      {
+        "status": "parse_error",
+        "kind": "truncated: track chunk N needs N bytes, N left",
+        "files": 1
       },
       {
         "status": "too_large",
@@ -65,23 +67,23 @@
     "families": [
       {
         "family": "Piano",
-        "tracks": 1714336,
-        "notes": 592252760
+        "tracks": 1714340,
+        "notes": 592253799
       },
       {
         "family": "Drums",
-        "tracks": 1067094,
-        "notes": 586788525
+        "tracks": 1067097,
+        "notes": 586790912
       },
       {
         "family": "Guitar",
-        "tracks": 787940,
-        "notes": 470432912
+        "tracks": 787942,
+        "notes": 470433049
       },
       {
         "family": "Ensemble",
-        "tracks": 599853,
-        "notes": 141178627
+        "tracks": 599852,
+        "notes": 141178785
       },
       {
         "family": "Brass",
@@ -95,18 +97,18 @@
       },
       {
         "family": "Bass",
-        "tracks": 420764,
-        "notes": 166052946
+        "tracks": 420773,
+        "notes": 166054208
       },
       {
         "family": "Strings",
-        "tracks": 324418,
-        "notes": 87334064
+        "tracks": 324417,
+        "notes": 87333934
       },
       {
         "family": "Pipe",
-        "tracks": 282499,
-        "notes": 65892766
+        "tracks": 282502,
+        "notes": 65892990
       },
       {
         "family": "Organ",
@@ -115,18 +117,18 @@
       },
       {
         "family": "Synth Lead",
-        "tracks": 126009,
-        "notes": 32684926
+        "tracks": 126011,
+        "notes": 32686210
       },
       {
         "family": "Chromatic Percussion",
-        "tracks": 121518,
-        "notes": 29446865
+        "tracks": 121516,
+        "notes": 29446767
       },
       {
         "family": "Synth Pad",
-        "tracks": 85112,
-        "notes": 13977016
+        "tracks": 85115,
+        "notes": 13977161
       },
       {
         "family": "Percussive",
@@ -172,8 +174,8 @@
       },
       {
         "program": 28,
-        "tracks": 39449,
-        "notes": 19541511
+        "tracks": 39451,
+        "notes": 19541648
       },
       {
         "program": 29,
@@ -203,7 +205,7 @@
     },
     {
       "Type": "all-instruments-with-drums",
-      "files": 171531
+      "files": 171533
     }
   ],
   "expressiveness": {
@@ -211,8 +213,8 @@
       {
         "nomml_band": "quantised (0-11)",
         "grid_band": "on grid (>= 0.9)",
-        "tracks": 3812110,
-        "velocity_std_0": 1641435
+        "tracks": 3812107,
+        "velocity_std_0": 1641440
       },
       {
         "nomml_band": "played (12)",
@@ -223,37 +225,37 @@
       {
         "nomml_band": "quantised (0-11)",
         "grid_band": "mixed (0.1-0.9)",
-        "tracks": 855378,
-        "velocity_std_0": 137464
+        "tracks": 855396,
+        "velocity_std_0": 137469
       },
       {
         "nomml_band": "played (12)",
         "grid_band": "mixed (0.1-0.9)",
-        "tracks": 644132,
-        "velocity_std_0": 35484
+        "tracks": 644133,
+        "velocity_std_0": 35485
       },
       {
         "nomml_band": "quantised (0-11)",
         "grid_band": "off grid (< 0.1)",
-        "tracks": 141834,
+        "tracks": 141833,
         "velocity_std_0": 32364
       },
       {
         "nomml_band": "unknown",
         "grid_band": "on grid (>= 0.9)",
-        "tracks": 39,
-        "velocity_std_0": 24
+        "tracks": 42,
+        "velocity_std_0": 25
       },
       {
         "nomml_band": "unknown",
         "grid_band": "off grid (< 0.1)",
-        "tracks": 23,
+        "tracks": 24,
         "velocity_std_0": 1
       },
       {
         "nomml_band": "unknown",
         "grid_band": "mixed (0.1-0.9)",
-        "tracks": 14,
+        "tracks": 17,
         "velocity_std_0": 0
       }
     ],
@@ -261,8 +263,8 @@
       {
         "nomml_band": "quantised (0-11)",
         "grid_band": "on grid (>= 0.9)",
-        "tracks": 433831,
-        "velocity_std_0": 185261
+        "tracks": 433832,
+        "velocity_std_0": 185262
       },
       {
         "nomml_band": "played (12)",
@@ -273,7 +275,7 @@
       {
         "nomml_band": "quantised (0-11)",
         "grid_band": "mixed (0.1-0.9)",
-        "tracks": 131269,
+        "tracks": 131268,
         "velocity_std_0": 22330
       },
       {
@@ -285,51 +287,51 @@
       {
         "nomml_band": "quantised (0-11)",
         "grid_band": "off grid (< 0.1)",
-        "tracks": 22211,
+        "tracks": 22210,
         "velocity_std_0": 3198
       },
       {
         "nomml_band": "unknown",
         "grid_band": "off grid (< 0.1)",
-        "tracks": 8,
+        "tracks": 9,
         "velocity_std_0": 0
       },
       {
         "nomml_band": "unknown",
         "grid_band": "on grid (>= 0.9)",
-        "tracks": 5,
+        "tracks": 6,
         "velocity_std_0": 1
       },
       {
         "nomml_band": "unknown",
         "grid_band": "mixed (0.1-0.9)",
-        "tracks": 2,
+        "tracks": 3,
         "velocity_std_0": 0
       }
     ]
   },
   "duplicates": {
     "files_by_md5": {
-      "items": 2098818,
-      "unique": 2098818,
+      "items": 2098820,
+      "unique": 2098820,
       "redundant": 0,
       "groups_with_copies": 0
     },
     "files_by_note_hash": {
-      "items": 2098818,
-      "unique": 1771721,
-      "redundant": 327097,
-      "groups_with_copies": 213676
+      "items": 2098820,
+      "unique": 1771724,
+      "redundant": 327096,
+      "groups_with_copies": 213675
     },
     "pitched_tracks_by_note_hash": {
-      "items": 5667671,
-      "unique": 4454957,
-      "redundant": 1212714,
+      "items": 5667690,
+      "unique": 4454982,
+      "redundant": 1212708,
       "groups_with_copies": 732996
     },
     "guitar_tracks_by_note_hash": {
-      "items": 787940,
-      "unique": 599502,
+      "items": 787942,
+      "unique": 599504,
       "redundant": 188438,
       "groups_with_copies": 122493
     }
@@ -406,42 +408,42 @@
     "tokenizer": "data/studio-corpus/tokenized/config/tokenizer.json",
     "vocab": 3500,
     "groups": {
-      "guitar": {
-        "tracks": 2000,
-        "notes": 1175486,
-        "tokens": 2583417,
-        "tokens_per_note": 2.19774374173746
-      },
       "other_pitched": {
         "tracks": 2000,
-        "notes": 606994,
-        "tokens": 2206181,
-        "tokens_per_note": 3.6346010009983623
+        "notes": 624438,
+        "tokens": 2231967,
+        "tokens_per_note": 3.5743612656500727
+      },
+      "guitar": {
+        "tracks": 2000,
+        "notes": 1148309,
+        "tokens": 2517830,
+        "tokens_per_note": 2.19264152767243
       }
     }
   },
   "estimates": {
     "guitar": {
-      "tracks": 787940,
-      "notes": 470432912,
-      "tokens": 1033890988,
-      "unique_tracks": 599502,
-      "unique_notes": 358829073,
-      "unique_tokens": 788614349,
-      "tokens_per_note": 2.19774374173746,
-      "supports_params": 157722869,
-      "vs_30m_target": 5.257428993333333
+      "tracks": 787942,
+      "notes": 470433049,
+      "tokens": 1031491039,
+      "unique_tracks": 599504,
+      "unique_notes": 358829210,
+      "unique_tokens": 786783827,
+      "tokens_per_note": 2.19264152767243,
+      "supports_params": 157356765,
+      "vs_30m_target": 5.245225513333334
     },
     "all_pitched": {
-      "tracks": 5667671,
-      "notes": 1881303217,
-      "tokens": 5055140100,
-      "unique_tracks": 4454957,
-      "unique_notes": 1508113336,
-      "unique_tokens": 4052363346,
-      "tokens_per_note": 2.6870416498361833,
-      "supports_params": 810472669,
-      "vs_30m_target": 27.01575564
+      "tracks": 5667690,
+      "notes": 1881307238,
+      "tokens": 5040667097,
+      "unique_tracks": 4454982,
+      "unique_notes": 1508118052,
+      "unique_tokens": 4040765320,
+      "tokens_per_note": 2.6793428503898187,
+      "supports_params": 808153064,
+      "vs_30m_target": 26.938435466666668
     },
     "target_unique_tokens_30m": 150000000
   }

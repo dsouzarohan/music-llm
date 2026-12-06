@@ -17,7 +17,7 @@ from pathlib import Path
 import polars as pl
 import pyarrow.parquet as pq
 
-from src.data_prep.manifest import DEFAULT_OUT as DEFAULT_MANIFEST, DEFAULT_RAW
+from src.data_prep.manifest import DEFAULT_OUT as DEFAULT_MANIFEST, DEFAULT_RAW, content_settings
 
 DEFAULT_TOKENIZER = Path("data/studio-corpus/tokenized/config/tokenizer.json")
 FAMILIES = ["Piano", "Chromatic Percussion", "Organ", "Guitar", "Bass", "Strings", "Ensemble", "Brass",
@@ -33,7 +33,9 @@ TARGET_PARAMS = 30_000_000
 
 
 def load_manifest(manifest: Path) -> pl.DataFrame:
-    return pl.read_parquet(sorted(manifest.glob("*/*.parquet")))
+    """Every finished shard: those with a done marker."""
+    done = [p for p in sorted(manifest.glob("*/*.parquet")) if p.with_suffix(".done.json").exists()]
+    return pl.read_parquet(done)
 
 
 def load_meta(raw: Path) -> pl.DataFrame:
@@ -44,19 +46,24 @@ def load_meta(raw: Path) -> pl.DataFrame:
         df = pl.read_parquet(path, columns=[c for c in META_COLS if c in have])
         missing = [c for c in META_COLS if c not in have]
         frames.append(df.with_columns([pl.lit(None).alias(c) for c in missing]).select(META_COLS))
-    return pl.concat(frames, how="vertical_relaxed")
+    return pl.concat(frames, how="vertical_relaxed").unique("md5", keep="first")
 
 
 def manifest_version(manifest: Path) -> dict:
-    """Revision, code hash and settings from the done markers, and an id hashing all three."""
+    """Revision, code hash and content settings from the done markers, and an id hashing all three.
+
+    `timeout_s` may differ between shards (a resumed build may change it), so it's left out of the
+    id and listed under `timeouts`.
+    """
     markers = [json.loads(p.read_text()) for p in sorted(manifest.glob("*/*.done.json"))]
-    keys = {json.dumps([m.get("revision"), m.get("code_sha256"), m["settings"]], sort_keys=True) for m in markers}
+    keys = {json.dumps([m.get("revision"), m.get("code_sha256"), content_settings(m["settings"])], sort_keys=True)
+            for m in markers}
     if len(keys) != 1:
         raise ValueError(f"{manifest} mixes {len(keys)} revisions / code versions / settings")
     revision, code, settings = json.loads(keys.pop())
     version_id = hashlib.blake2b(json.dumps([revision, code, settings], sort_keys=True).encode(), digest_size=6)
     return {"id": version_id.hexdigest(), "revision": revision, "code_sha256": code, "settings": settings,
-            "shards": len(markers)}
+            "timeouts": sorted({m["settings"]["timeout_s"] for m in markers}), "shards": len(markers)}
 
 
 # ---------------------------------------------------------------- sections
@@ -90,9 +97,13 @@ def drum_types(meta: pl.DataFrame, ok_files: pl.DataFrame) -> list[dict]:
 
 
 def expressiveness(t: pl.DataFrame, meta: pl.DataFrame) -> dict:
-    """Played vs quantised per track: GigaMIDI's NOMML (12 = played) and our grid_share bands."""
+    """Played vs quantised per track: GigaMIDI's NOMML (12 = played) and our grid_share bands.
+
+    NOMML is used only where its list has one entry per symusic track; otherwise "unknown".
+    """
     j = (t.join(meta.select("md5", "NOMML"), on="md5", how="left")
-         .with_columns(nomml=pl.col("NOMML").list.get(pl.col("track_index"), null_on_oob=True))
+         .with_columns(nomml=pl.when(pl.col("NOMML").list.len() == pl.col("n_tracks"))
+                       .then(pl.col("NOMML").list.get(pl.col("track_index"), null_on_oob=True)))
          .with_columns(
              nomml_band=pl.when(pl.col("nomml") == 12).then(pl.lit("played (12)"))
              .when(pl.col("nomml").is_null()).then(pl.lit("unknown"))
@@ -194,8 +205,9 @@ def token_estimates(t: pl.DataFrame, tpn: dict) -> dict:
     """notes × tokens-per-note for guitar and all pitched tracks, before and after exact dedup."""
     pitched = t.filter(~pl.col("is_drum"))
     guitar = pitched.filter(pl.col("program").is_in(list(GUITAR_PROGRAMS)))
-    rate_g = tpn["groups"]["guitar"]["tokens_per_note"]
-    g, o = tpn["groups"]["guitar"], tpn["groups"]["other_pitched"]
+    empty = {"tracks": 0, "notes": 0, "tokens": 0, "tokens_per_note": 0.0}
+    g, o = tpn["groups"].get("guitar", empty), tpn["groups"].get("other_pitched", empty)
+    rate_g = g["tokens_per_note"]
     rate_all = (g["tokens"] + o["tokens"]) / max(g["notes"] + o["notes"], 1)
 
     def est(df, rate):
@@ -248,7 +260,7 @@ def render(r: dict) -> str:
         f"- **GigaMIDI revision:** `{v['revision']}`",
         f"- **Manifest code:** sha256 `{(v['code_sha256'] or '')[:12]}`",
         f"- **Settings:** max {v['settings']['max_bytes']:,} bytes, max {v['settings']['max_notes']:,} notes, "
-        f"timeout {v['settings']['timeout_s']} s, limit {v['settings']['limit']}",
+        f"timeout {', '.join(f'{t} s' for t in v['timeouts'])}, limit {v['settings']['limit']}",
         "",
         "## Headline",
         "",
@@ -287,7 +299,8 @@ def render(r: dict) -> str:
         "## Played vs quantised",
         "",
         "Per track: GigaMIDI's NOMML (12 = played) against our `grid_share`. `velocity_std_0` counts "
-        "tracks where every note has the same velocity, i.e. sequenced.",
+        "tracks where every note has the same velocity, i.e. sequenced. NOMML is \"unknown\" where GigaMIDI's "
+        "list doesn't have one entry per track.",
         "",
         "All tracks with notes:",
         "",

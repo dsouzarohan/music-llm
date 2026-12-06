@@ -7,7 +7,7 @@
 Downloads are resumable: huggingface_hub keeps partial files under
 <out>/.cache/huggingface/ and continues them on the next run. Verification compares every
 selected file's size (and optionally its LFS sha256) with the Hub listing for the same
-revision, and writes <out>/fetch.json on success.
+revision, and adds them to <out>/fetch.json on success (earlier entries at the same revision are kept).
 """
 
 import argparse
@@ -92,13 +92,19 @@ def download(out: Path, patterns: list[str], revision: str, workers: int) -> Non
 
 
 def write_record(out: Path, revision: str, files: list[RemoteFile], sha256: bool) -> None:
+    """Add the verified `files` to <out>/fetch.json, keeping entries from earlier runs at the same revision."""
+    path = out / "fetch.json"
+    old = json.loads(path.read_text()) if path.exists() else {}
+    entries = {f["path"]: f for f in old.get("files", [])} if old.get("revision") == revision else {}
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    for f in files:
+        entries[f.path] = {"path": f.path, "size": f.size, "sha256": f.sha256,
+                           "sha256_checked": sha256, "verified_at": now}
     record = {
         "repo_id": REPO_ID,
         "revision": revision,
-        "verified_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "sha256_checked": sha256,
-        "total_bytes": sum(f.size for f in files),
-        "files": [{"path": f.path, "size": f.size, "sha256": f.sha256} for f in files],
+        "total_bytes": sum(f["size"] for f in entries.values()),
+        "files": sorted(entries.values(), key=lambda f: f["path"]),
     }
     tmp = out / "fetch.json.tmp"
     tmp.write_text(json.dumps(record, indent=2) + "\n")

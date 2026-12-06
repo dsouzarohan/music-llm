@@ -1,4 +1,5 @@
 import json
+import shutil
 
 import miditok
 import pyarrow as pa
@@ -46,3 +47,38 @@ def test_report_on_a_tiny_manifest(tmp_path):
     md = report.render(r)
     assert "## Chinchilla check" in md and "| guitar |" in md
     json.dumps(r, default=str)
+
+
+def _tiny(tmp_path, files, nomml):
+    raw, out = tmp_path / "raw", tmp_path / "manifest"
+    (raw / "train").mkdir(parents=True)
+    pq.write_table(pa.table({
+        "music": pa.array(files, pa.binary()),
+        "md5": [f"md5-{i}" for i in range(len(files))],
+        "NOMML": nomml,
+    }), raw / "train/00000.parquet")
+    tok_path = tmp_path / "tokenizer.json"
+    miditok.REMI(miditok.TokenizerConfig(use_programs=True)).save(tok_path)
+    return raw, out, tok_path
+
+
+def test_no_guitar_tracks_and_nomml_length_mismatch(tmp_path):
+    raw, out, tok = _tiny(tmp_path, [midi([("p", 0, False, BASS), ("b", 33, False, BASS)])], [[12]])
+    build(raw, out, Settings(), workers=1, log=lambda *_: None)
+    r = report.build_report(out, raw, tok, sample=5)
+    assert r["estimates"]["guitar"]["tracks"] == 0
+    assert {x["nomml_band"] for x in r["expressiveness"]["all"]} == {"unknown"}
+
+
+def test_version_ignores_timeout_and_unfinished_shards(tmp_path):
+    raw, out, tok = _tiny(tmp_path, [GOOD], [[0, 0]])
+    build(raw, out, Settings(timeout_s=10), workers=1, log=lambda *_: None)
+    shutil.copy(out / "train/00000.parquet", out / "train/00001.parquet")
+    marker = json.loads((out / "train/00000.done.json").read_text())
+    marker["settings"]["timeout_s"] = 30
+    (out / "train/00002.done.json").write_text(json.dumps(marker))
+    shutil.copy(out / "train/00000.parquet", out / "train/00002.parquet")
+
+    v = report.manifest_version(out)
+    assert v["timeouts"] == [10, 30] and v["shards"] == 2
+    assert report.load_manifest(out).height == 2 * 2

@@ -63,4 +63,4 @@ Notes on reading the entries:
 | [2026-11-08](2026-11-08.md) | Phase 1 baseline on Colab A100 40GB: val 3.498 (ppl 33.1) on the fixed val set; MFU ~11% compiled, 1.7% eager; samples take ~108 s |
 | [2026-11-12](2026-11-12.md) | Phase 2 T3–T5: batched attention 1.44× (RoPE 4.6×), samples 108 → 12 s; 30M modern block val 2.323 (ppl 10.2), now the default |
 | [2026-12-03](2026-12-03.md) | Phase 2 T6 on Lightning A100 80GB: 30M (1.468) ≈ 144M (1.458) at equal compute, both overfit, data-bound; val leaks songs (#30); Phase 2 wrap-up |
-| [2026-12-06](2026-12-06.md) | Phase 3A: GigaMIDI fetched (2.14M files); full manifest in 172 s on the Mac, 0 timeouts/crashes; report v0: guitar ~789M unique tokens (5× a 30M model's need); five failure drills pass |
+| [2026-12-06](2026-12-06.md) | Phase 3A: GigaMIDI fetched (2.14M files); full manifest in 172 s on the Mac, 0 timeouts/crashes; report v0: guitar ~787M unique tokens (5× a 30M model's need); five failure drills pass |

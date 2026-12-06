@@ -1056,6 +1056,7 @@ name = "music-llm"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "huggingface-hub" },
     { name = "miditok" },
     { name = "music21" },
     { name = "numpy" },
@@ -1076,6 +1077,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "huggingface-hub", specifier = ">=2.2.0" },
     { name = "miditok", specifier = "==3.0.5.post1" },
     { name = "music21", specifier = ">=9.3" },
     { name = "numpy", specifier = ">=2.2" },

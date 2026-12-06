@@ -72,7 +72,8 @@ SCHEMA = pa.schema([
 
 @dataclass(frozen=True)
 class Settings:
-    """Build settings, recorded in every done marker. All but `timeout_s` must match to resume."""
+    """Build settings, recorded in every done marker. All but `timeout_s` must match to resume,
+    and so must the GigaMIDI revision and this module's code hash."""
 
     max_bytes: int = 16 * 1024 * 1024
     max_notes: int = 500_000
@@ -141,19 +142,24 @@ def measure_track(track, tpq: int, beats_per_bar: float) -> dict:
 def truncation(data: bytes) -> str | None:
     """Why the MIDI chunk layout says the file was cut short, or None.
 
-    Only track (MTrk) chunks are checked: a track chunk running past the end, a file ending inside
-    a track chunk header, or fewer track chunks than the header declares. Bytes after the last
-    track chunk are ignored. symusic reads past the buffer on such files instead of failing.
+    Walks every chunk by its length field and counts the track (MTrk) chunks. Truncated means: a
+    track chunk running past the end, a file ending inside a track chunk header, or fewer track
+    chunks than the header declares. Other chunk types are skipped, as the MIDI spec asks. A
+    non-track chunk running past the end is junk after the music (HTML, padding) and ends the
+    walk. symusic reads past the buffer on truncated files instead of failing.
     """
     if len(data) < 14 or data[:4] != b"MThd":
         return None
     declared = struct.unpack(">H", data[10:12])[0]
     pos, tracks = 8 + struct.unpack(">I", data[4:8])[0], 0
-    while pos + 8 <= len(data) and data[pos:pos + 4] == b"MTrk":
-        length = struct.unpack(">I", data[pos + 4:pos + 8])[0]
+    while pos + 8 <= len(data):
+        kind, length = data[pos:pos + 4], struct.unpack(">I", data[pos + 4:pos + 8])[0]
         if pos + 8 + length > len(data):
-            return f"track chunk {tracks} needs {length} bytes, {len(data) - pos - 8} left"
-        pos, tracks = pos + 8 + length, tracks + 1
+            if kind == b"MTrk":
+                return f"track chunk {tracks} needs {length} bytes, {len(data) - pos - 8} left"
+            break
+        tracks += kind == b"MTrk"
+        pos += 8 + length
     if 0 < len(data) - pos < 8 and b"MTrk".startswith(data[pos:pos + 4]):
         return f"file ends inside track chunk {tracks}'s header"
     if tracks < declared:
@@ -266,6 +272,7 @@ class Pool:
         for w in self.workers:
             w.kill()
         self.workers = [Worker(self.ctx, self.settings) for _ in self.workers]
+        self.consecutive_crashes = 0
 
     def close(self) -> None:
         for w in self.workers:
@@ -445,7 +452,8 @@ def build_shard(src: Path, dst: Path, pool: Pool, settings: Settings, log=print,
     return marker
 
 
-def _content(settings: dict) -> dict:
+def content_settings(settings: dict) -> dict:
+    """The settings that change the manifest's content: all but timeout_s."""
     return {k: v for k, v in settings.items() if k != "timeout_s"}
 
 
@@ -475,17 +483,22 @@ def build(raw: Path, out: Path, settings: Settings, workers: int, batch_size: in
     lock = lock_output(out)
     try:
         todo = []
+        provenance = {"revision": source_revision(raw), "code_sha256": code_sha256()}
         for src in shard_files(raw, select):
             dst = out / src.parent.name / f"{src.stem}.parquet"
             done = dst.with_suffix(".done.json")
             if done.exists():
-                recorded = json.loads(done.read_text())["settings"]
-                if _content(recorded) != _content(asdict(settings)):
+                marker = json.loads(done.read_text())
+                recorded = marker["settings"]
+                if content_settings(recorded) != content_settings(asdict(settings)):
                     raise ValueError(f"{done} was built with {recorded}; use a new --out for {asdict(settings)}")
+                for key, now in provenance.items():
+                    if marker.get(key) != now:
+                        raise ValueError(f"{done} was built with {key} {marker.get(key)}, this run has {now}; "
+                                         "use a new --out")
                 continue
             todo.append((src, dst))
         log(f"{len(todo)} shard(s) to build into {out}")
-        provenance = {"revision": source_revision(raw), "code_sha256": code_sha256()}
 
         started = time.time()
         summary = {"started": started, "shards": [], "failed": {}, "by_status": Counter(), "files": 0, "rows": 0}

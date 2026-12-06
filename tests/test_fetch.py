@@ -55,3 +55,15 @@ def test_write_record_is_complete_json(tmp_path):
     assert record["revision"] == "abc123"
     assert record["total_bytes"] == 2
     assert not (tmp_path / "fetch.json.tmp").exists()
+
+
+def test_partial_fetch_adds_to_the_record_instead_of_replacing_it(tmp_path):
+    write_record(tmp_path, "abc123", [_remote("a.parquet", b"12"), _remote("b.parquet", b"345")], sha256=False)
+    write_record(tmp_path, "abc123", [_remote("b.parquet", b"345")], sha256=True)
+    record = json.loads((tmp_path / "fetch.json").read_text())
+    assert [(f["path"], f["sha256_checked"]) for f in record["files"]] == [("a.parquet", False), ("b.parquet", True)]
+    assert record["total_bytes"] == 5
+
+    write_record(tmp_path, "def456", [_remote("c.parquet", b"1")], sha256=False)
+    record = json.loads((tmp_path / "fetch.json").read_text())
+    assert record["revision"] == "def456" and [f["path"] for f in record["files"]] == ["c.parquet"]

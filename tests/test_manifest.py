@@ -291,3 +291,37 @@ def test_second_build_on_the_same_output_is_refused(tmp_path):
     finally:
         held.close()
     build(raw, out, Settings(), workers=1, log=lambda *_: None)
+
+
+def _with_alien_chunk(data: bytes) -> bytes:
+    """Insert a Yamaha-XF-style 'XFIH' chunk between the first and second track chunks."""
+    first_len = int.from_bytes(data[18:22], "big")
+    cut = 22 + first_len
+    return data[:cut] + b"XFIH" + (4).to_bytes(4, "big") + b"meta" + data[cut:]
+
+
+def test_unknown_chunks_between_tracks_are_skipped_not_truncation():
+    data = _with_alien_chunk(GOOD)
+    assert manifest.truncation(data) is None
+    assert manifest.truncation(data[:-3]) is not None
+
+
+def test_one_failed_shard_does_not_poison_the_next(tmp_path, monkeypatch):
+    raw, out = tmp_path / "raw", tmp_path / "out"
+    shard(raw / "train/00000.parquet", [b"CRASH"] * 3)
+    shard(raw / "train/00001.parquet", [GOOD, b"CRASH", GOOD])
+    monkeypatch.setattr(manifest, "MAX_CONSECUTIVE_CRASHES", 2)
+    summary = build(raw, out, EVIL, workers=1, batch_size=1, log=lambda *_: None)
+    assert list(summary["failed"]) == ["train/00000"]
+    assert summary["shards"] == ["train/00001"]
+    assert summary["by_status"] == {"ok": 2, "crash": 1}
+
+
+def test_resume_refuses_a_different_code_version(tmp_path, monkeypatch):
+    raw, out = tmp_path / "raw", tmp_path / "out"
+    shard(raw / "train/00000.parquet", [GOOD])
+    shard(raw / "train/00001.parquet", [GOOD])
+    build(raw, out, Settings(), workers=1, select=["train/00000"], log=lambda *_: None)
+    monkeypatch.setattr(manifest, "code_sha256", lambda: "edited")
+    with pytest.raises(ValueError, match="code_sha256"):
+        build(raw, out, Settings(), workers=1, log=lambda *_: None)
