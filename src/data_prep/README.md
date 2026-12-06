@@ -9,6 +9,7 @@ tokenize. What the dataset itself contains is in
 |---|---|---|---|
 | 1. Fetch | `fetch.py` | `scripts/fetch-gigamidi.sh` | `data/raw/gigamidi/` (Parquet shards, metadata, `fetch.json`) |
 | 2. Manifest | `manifest.py` | `scripts/build-manifest.sh` | `data/manifest/gigamidi-v2.0.0/` (one row per track) |
+| 3. Report | `report.py` | `scripts/data-report.sh` | `<out>.md` + `<out>.json`, e.g. `docs/data/report-v0` |
 
 Later steps (labels in 3B; dedup, song-level split and corpora in 3C) read the manifest instead
 of parsing MIDI again.
@@ -168,3 +169,22 @@ Rows within a shard are in the order files finished, not sorted. Sort by
 
 Tests: `tests/test_manifest.py` (synthetic MIDI). The drills on real shards are in the journal
 (2026-12-06).
+
+## 3. Report
+
+`scripts/data-report.sh --out docs/data/report-v0` summarises the manifest (about 40 s):
+
+- files by status, and the most common errors;
+- tracks by GM family, guitar tracks by program, files by GigaMIDI's drum category;
+- played vs quantised: NOMML against `grid_share`, with how many tracks have constant velocity;
+- exact duplicates by MD5 and by note hash, for files and tracks;
+- metadata coverage and the most common scraped styles;
+- a token estimate: it encodes a random sample of tracks (2,000 guitar, 2,000 other pitched), each on
+  its own, with the REMI+BPE tokenizer to measure tokens per note, then multiplies by the note
+  counts, before and after exact dedup;
+- the Chinchilla check: unique tokens against the ~150M a 30M-parameter model wants (20 tokens per
+  parameter, up to 4 passes over the same data).
+
+The header records the **manifest version**: a short hash of the GigaMIDI revision, the manifest
+code's sha256 and the build settings, all read from the done markers. Two reports with the same
+version id describe the same manifest.

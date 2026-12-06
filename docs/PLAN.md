@@ -122,7 +122,7 @@ Linux-specific parts (spawned workers, `flock`).
 
 ### T4. Full manifest and data report v0
 
-**Status:** todo
+**Status:** in progress. The manifest and report v0 are done. Copying to the Studio and Drive is left (owner's call).
 
 - Run the manifest on all of GigaMIDI.
 - `src/data_prep/report.py` (`scripts/data-report.sh`), writing Markdown + JSON:
@@ -139,9 +139,10 @@ Linux-specific parts (spawned workers, `flock`).
   of revision + code version + settings) recorded in the report.
 
 **Acceptance:**
-- [ ] Full manifest, with fewer than ~1% of files in `timeout` / `crash` (otherwise investigate).
+- [x] Full manifest, with fewer than ~1% of files in `timeout` / `crash` (otherwise investigate). 0 of
+      2,136,218; manifest version `8ad12b32c86f`.
 - [ ] Data report v0 committed to `docs/data/`, numbers in the journal.
-- [ ] #19 marked fixed.
+- [x] #19 marked fixed.
 
 ## Open questions
 

@@ -51,7 +51,8 @@ order.
 18. **Fixed for `train.py`** (PR #4; `tokenizer.py` and `midi_extractor.py` remain, Phase 3). **Wrong default paths.** The defaults `../../data` (`train.py:44,48`, `tokenizer.py:15`,
     `midi_extractor.py:14`) assume cwd is `src/utils`. That conflicts with the `src.*` imports,
     which need cwd to be the repo root. Always pass `--data_root data --checkpoint_dir data/checkpoints`.
-19. **`scripts/stats.sh` is not runnable.** It has no shebang, uses Jupyter `!python`, contains
+19. **Fixed** (Phase 3A T4): `scripts/stats.sh` removed, replaced by `scripts/data-report.sh`.
+    **`scripts/stats.sh` is not runnable.** It has no shebang, uses Jupyter `!python`, contains
     hardcoded `/home/piffs/...` paths, and passes `--vocab_size 3500` while the local tokenizer
     has 3000.
 20. **Fixed** (PR #4). **Unused folder paths** in `train.py:78-85`, including the `train_midi` vs `train-midi`

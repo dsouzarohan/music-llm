@@ -82,6 +82,7 @@ src/utils/hyperparameters.py              default hparams (CLI defaults for trai
 configs/*.toml                            run specs (smoke, colab-186m-jan2026, ablation-30m-*, t6-*)
 src/data_prep/fetch.py                    GigaMIDI download at a pinned revision + verification
 src/data_prep/manifest.py                 GigaMIDI -> per-track manifest (symusic in isolated workers, resumable)
+src/data_prep/report.py                   manifest -> data report (statuses, instruments, dedup, token estimate)
 src/data_prep/README.md                   data prep steps and what every manifest column means
 src/utils/midi_extractor.py               Lakh MIDI -> per-guitar-track .mid (music21)
 src/utils/tokenizer.py                    split -> augment -> train BPE -> tokenize to JSON
@@ -101,7 +102,7 @@ scripts/lightning.sh                      Lightning Studio over SSH: start/switc
 scripts/sync-runs.sh                      copy run and log folders to Drive every N s while a job runs
 scripts/queue.sh                          run a queue file (configs/queues/*.txt): python -m commands in order
 .github/workflows/verify.yml              CI: setup.sh + verify.sh on ubuntu
-scripts/stats.sh                          grep/awk snippets for the extraction log (legacy, to be replaced; leave as is)
+scripts/data-report.sh                    data report over the manifest: Markdown + JSON (docs/data/report-v0.md)
 docs/                                     plan, roadmap, architecture, journal; see docs/README.md
 data/                                     gitignored, see "Data" below
 ```

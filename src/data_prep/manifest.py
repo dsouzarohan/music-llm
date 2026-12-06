@@ -381,7 +381,20 @@ def iter_shard(path: Path, limit: int | None):
 ROWS_PER_WRITE = 50_000
 
 
-def build_shard(src: Path, dst: Path, pool: Pool, settings: Settings, log=print) -> dict:
+def code_sha256() -> str:
+    """sha256 of this module's source: the manifest's code version."""
+    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
+
+def source_revision(raw: Path) -> str | None:
+    """The Hub revision from fetch.json next to the raw shards, if there is one."""
+    for d in (raw, *raw.parents[:2]):
+        if (d / "fetch.json").exists():
+            return json.loads((d / "fetch.json").read_text())["revision"]
+    return None
+
+
+def build_shard(src: Path, dst: Path, pool: Pool, settings: Settings, log=print, provenance=None) -> dict:
     split, name = src.parent.name, src.stem
     md5s: dict[int, str] = {}
 
@@ -426,6 +439,7 @@ def build_shard(src: Path, dst: Path, pool: Pool, settings: Settings, log=print)
         "by_status": dict(statuses),
         "seconds": round(elapsed, 1),
         "settings": asdict(settings),
+        **(provenance or {}),
     }
     write_atomic(dst.with_suffix(".done.json"), lambda tmp: tmp.write_text(json.dumps(marker, indent=2) + "\n"))
     return marker
@@ -471,6 +485,7 @@ def build(raw: Path, out: Path, settings: Settings, workers: int, batch_size: in
                 continue
             todo.append((src, dst))
         log(f"{len(todo)} shard(s) to build into {out}")
+        provenance = {"revision": source_revision(raw), "code_sha256": code_sha256()}
 
         started = time.time()
         summary = {"started": started, "shards": [], "failed": {}, "by_status": Counter(), "files": 0, "rows": 0}
@@ -479,7 +494,7 @@ def build(raw: Path, out: Path, settings: Settings, workers: int, batch_size: in
             for src, dst in todo:
                 shard = f"{src.parent.name}/{src.stem}"
                 try:
-                    marker = build_shard(src, dst, pool, settings, log)
+                    marker = build_shard(src, dst, pool, settings, log, provenance)
                 except Exception as e:
                     if isinstance(e, OSError) and e.errno == errno.ENOSPC:
                         raise

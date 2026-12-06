@@ -17,6 +17,7 @@ data/raw/gigamidi/fetch.json                                  revision + verifie
 data/manifest/gigamidi-v2.0.0/<split>/<shard>.parquet        one row per track: claimed / measured facts, hashes, status
 data/manifest/gigamidi-v2.0.0/<split>/<shard>.done.json      marker: counts by status, settings
 data/manifest/gigamidi-v2.0.0/summary.json                   last run: throughput, peak memory
+   │  scripts/data-report.sh → src/data_prep/report.py → docs/data/report-v0.{md,json}
    │
    (3B labels, 3C dedup + song-level split + corpora, then tokenization as below)
 ```
@@ -71,7 +72,8 @@ The extractor also handles batching and resuming:
 - `--artist-offset N --artist-limit M` or `--artist-name X` choose which artists to process.
 - `--resume` and `--clean-output` control what happens to existing output.
 - Progress is logged per song to `data/logs/midi_extraction_log.csv`.
-- `scripts/stats.sh` holds grep and awk one-liners for summarising that log.
+- The log was summarised by `scripts/stats.sh`, now removed (#19). GigaMIDI is reported by
+  `scripts/data-report.sh` instead.
 
 `midi_extractor.py` must be run from `src/utils`, because `DATA_PATH = Path("../../data")`.
 

@@ -160,6 +160,7 @@ def test_build_writes_rows_markers_and_summary(tmp_path):
     marker = json.loads((out / "train/00000.done.json").read_text())
     assert marker["files"] == 3 and marker["rows"] == 4
     assert marker["by_status"] == {"ok": 1, "parse_error": 1, "empty": 1}
+    assert marker["code_sha256"] == manifest.code_sha256() and marker["revision"] is None
     assert summary["files"] == 4 and summary["by_status"]["ok"] == 2
     assert json.loads((out / "summary.json").read_text())["files"] == 4
     assert not list(out.rglob("*.tmp"))

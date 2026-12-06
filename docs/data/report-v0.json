@@ -1,0 +1,448 @@
+{
+  "name": "v0",
+  "generated": "2026-12-06T08:14:02+00:00",
+  "version": {
+    "id": "8ad12b32c86f",
+    "revision": "5de331cc8c268f5ccc387731239cfc9cd0a6e17f",
+    "code_sha256": "33efcabf2eccdafa2dadf2befe51d8b716653a02e165342e8dda81622e8c7806",
+    "settings": {
+      "limit": null,
+      "max_bytes": 16777216,
+      "max_notes": 500000,
+      "parser": "src.data_prep.manifest:measure",
+      "timeout_s": 10.0
+    },
+    "shards": 14
+  },
+  "statuses": {
+    "files": 2136218,
+    "rows": 6891728,
+    "by_status": {
+      "ok": 2098818,
+      "empty": 37271,
+      "parse_error": 128,
+      "too_large": 1
+    },
+    "errors": [
+      {
+        "status": "empty",
+        "kind": "",
+        "files": 37271
+      },
+      {
+        "status": "parse_error",
+        "kind": "RuntimeError: MiniMidi: Unexpected running status! Get status code: N but previous event l",
+        "files": 112
+      },
+      {
+        "status": "parse_error",
+        "kind": "RuntimeError: MiniMidi: Unexpected EOF in running status! Cursor would be N bytes beyond t",
+        "files": 8
+      },
+      {
+        "status": "parse_error",
+        "kind": "truncated: header declares N tracks, found N",
+        "files": 3
+      },
+      {
+        "status": "parse_error",
+        "kind": "truncated: file ends inside track chunk N's header",
+        "files": 3
+      },
+      {
+        "status": "parse_error",
+        "kind": "RuntimeError: MiniMidi: Division type is not ticks per quarter!",
+        "files": 2
+      },
+      {
+        "status": "too_large",
+        "kind": "N notes",
+        "files": 1
+      }
+    ]
+  },
+  "instruments": {
+    "families": [
+      {
+        "family": "Piano",
+        "tracks": 1714336,
+        "notes": 592252760
+      },
+      {
+        "family": "Drums",
+        "tracks": 1067094,
+        "notes": 586788525
+      },
+      {
+        "family": "Guitar",
+        "tracks": 787940,
+        "notes": 470432912
+      },
+      {
+        "family": "Ensemble",
+        "tracks": 599853,
+        "notes": 141178627
+      },
+      {
+        "family": "Brass",
+        "tracks": 510836,
+        "notes": 107212039
+      },
+      {
+        "family": "Reed",
+        "tracks": 430750,
+        "notes": 104883593
+      },
+      {
+        "family": "Bass",
+        "tracks": 420764,
+        "notes": 166052946
+      },
+      {
+        "family": "Strings",
+        "tracks": 324418,
+        "notes": 87334064
+      },
+      {
+        "family": "Pipe",
+        "tracks": 282499,
+        "notes": 65892766
+      },
+      {
+        "family": "Organ",
+        "tracks": 127985,
+        "notes": 42325217
+      },
+      {
+        "family": "Synth Lead",
+        "tracks": 126009,
+        "notes": 32684926
+      },
+      {
+        "family": "Chromatic Percussion",
+        "tracks": 121518,
+        "notes": 29446865
+      },
+      {
+        "family": "Synth Pad",
+        "tracks": 85112,
+        "notes": 13977016
+      },
+      {
+        "family": "Percussive",
+        "tracks": 40216,
+        "notes": 5477487
+      },
+      {
+        "family": "Synth Effects",
+        "tracks": 38645,
+        "notes": 7029306
+      },
+      {
+        "family": "Ethnic",
+        "tracks": 33252,
+        "notes": 13365643
+      },
+      {
+        "family": "Sound Effects",
+        "tracks": 23538,
+        "notes": 1757050
+      }
+    ],
+    "guitar_programs": [
+      {
+        "program": 24,
+        "tracks": 152624,
+        "notes": 60525349
+      },
+      {
+        "program": 25,
+        "tracks": 188775,
+        "notes": 181747496
+      },
+      {
+        "program": 26,
+        "tracks": 56936,
+        "notes": 20049288
+      },
+      {
+        "program": 27,
+        "tracks": 81003,
+        "notes": 39577345
+      },
+      {
+        "program": 28,
+        "tracks": 39449,
+        "notes": 19541511
+      },
+      {
+        "program": 29,
+        "tracks": 99777,
+        "notes": 48302859
+      },
+      {
+        "program": 30,
+        "tracks": 163974,
+        "notes": 100098563
+      },
+      {
+        "program": 31,
+        "tracks": 5402,
+        "notes": 590501
+      }
+    ]
+  },
+  "drum_types": [
+    {
+      "Type": "drums-only",
+      "files": 1285909
+    },
+    {
+      "Type": "no-drums",
+      "files": 641378
+    },
+    {
+      "Type": "all-instruments-with-drums",
+      "files": 171531
+    }
+  ],
+  "expressiveness": {
+    "all": [
+      {
+        "nomml_band": "quantised (0-11)",
+        "grid_band": "on grid (>= 0.9)",
+        "tracks": 3812110,
+        "velocity_std_0": 1641435
+      },
+      {
+        "nomml_band": "played (12)",
+        "grid_band": "off grid (< 0.1)",
+        "tracks": 1281235,
+        "velocity_std_0": 197213
+      },
+      {
+        "nomml_band": "quantised (0-11)",
+        "grid_band": "mixed (0.1-0.9)",
+        "tracks": 855378,
+        "velocity_std_0": 137464
+      },
+      {
+        "nomml_band": "played (12)",
+        "grid_band": "mixed (0.1-0.9)",
+        "tracks": 644132,
+        "velocity_std_0": 35484
+      },
+      {
+        "nomml_band": "quantised (0-11)",
+        "grid_band": "off grid (< 0.1)",
+        "tracks": 141834,
+        "velocity_std_0": 32364
+      },
+      {
+        "nomml_band": "unknown",
+        "grid_band": "on grid (>= 0.9)",
+        "tracks": 39,
+        "velocity_std_0": 24
+      },
+      {
+        "nomml_band": "unknown",
+        "grid_band": "off grid (< 0.1)",
+        "tracks": 23,
+        "velocity_std_0": 1
+      },
+      {
+        "nomml_band": "unknown",
+        "grid_band": "mixed (0.1-0.9)",
+        "tracks": 14,
+        "velocity_std_0": 0
+      }
+    ],
+    "guitar": [
+      {
+        "nomml_band": "quantised (0-11)",
+        "grid_band": "on grid (>= 0.9)",
+        "tracks": 433831,
+        "velocity_std_0": 185261
+      },
+      {
+        "nomml_band": "played (12)",
+        "grid_band": "off grid (< 0.1)",
+        "tracks": 151972,
+        "velocity_std_0": 72013
+      },
+      {
+        "nomml_band": "quantised (0-11)",
+        "grid_band": "mixed (0.1-0.9)",
+        "tracks": 131269,
+        "velocity_std_0": 22330
+      },
+      {
+        "nomml_band": "played (12)",
+        "grid_band": "mixed (0.1-0.9)",
+        "tracks": 48642,
+        "velocity_std_0": 4047
+      },
+      {
+        "nomml_band": "quantised (0-11)",
+        "grid_band": "off grid (< 0.1)",
+        "tracks": 22211,
+        "velocity_std_0": 3198
+      },
+      {
+        "nomml_band": "unknown",
+        "grid_band": "off grid (< 0.1)",
+        "tracks": 8,
+        "velocity_std_0": 0
+      },
+      {
+        "nomml_band": "unknown",
+        "grid_band": "on grid (>= 0.9)",
+        "tracks": 5,
+        "velocity_std_0": 1
+      },
+      {
+        "nomml_band": "unknown",
+        "grid_band": "mixed (0.1-0.9)",
+        "tracks": 2,
+        "velocity_std_0": 0
+      }
+    ]
+  },
+  "duplicates": {
+    "files_by_md5": {
+      "items": 2098818,
+      "unique": 2098818,
+      "redundant": 0,
+      "groups_with_copies": 0
+    },
+    "files_by_note_hash": {
+      "items": 2098818,
+      "unique": 1771721,
+      "redundant": 327097,
+      "groups_with_copies": 213676
+    },
+    "pitched_tracks_by_note_hash": {
+      "items": 5667671,
+      "unique": 4454957,
+      "redundant": 1212714,
+      "groups_with_copies": 732996
+    },
+    "guitar_tracks_by_note_hash": {
+      "items": 787940,
+      "unique": 599502,
+      "redundant": 188438,
+      "groups_with_copies": 122493
+    }
+  },
+  "metadata": {
+    "files": 2136218,
+    "artist_and_title": 207501,
+    "mbid": 23623,
+    "style": 130877,
+    "top_styles": [
+      {
+        "style": "renaissance",
+        "files": 17605
+      },
+      {
+        "style": "classical",
+        "files": 17222
+      },
+      {
+        "style": "pop",
+        "files": 13202
+      },
+      {
+        "style": "baroque",
+        "files": 12134
+      },
+      {
+        "style": "traditional",
+        "files": 9390
+      },
+      {
+        "style": "italian%2cfrench%2cspanish",
+        "files": 7608
+      },
+      {
+        "style": "romantic",
+        "files": 6959
+      },
+      {
+        "style": "rock",
+        "files": 6238
+      },
+      {
+        "style": "modern",
+        "files": 3907
+      },
+      {
+        "style": "metal",
+        "files": 2622
+      },
+      {
+        "style": "country",
+        "files": 2030
+      },
+      {
+        "style": "alternative-indie,rock",
+        "files": 1548
+      },
+      {
+        "style": "pop,rock",
+        "files": 1457
+      },
+      {
+        "style": "latino",
+        "files": 1346
+      },
+      {
+        "style": "jazz",
+        "files": 1203
+      }
+    ]
+  },
+  "tokens": {
+    "tokenizer": "data/studio-corpus/tokenized/config/tokenizer.json",
+    "vocab": 3500,
+    "groups": {
+      "guitar": {
+        "tracks": 2000,
+        "notes": 1175486,
+        "tokens": 2583417,
+        "tokens_per_note": 2.19774374173746
+      },
+      "other_pitched": {
+        "tracks": 2000,
+        "notes": 606994,
+        "tokens": 2206181,
+        "tokens_per_note": 3.6346010009983623
+      }
+    }
+  },
+  "estimates": {
+    "guitar": {
+      "tracks": 787940,
+      "notes": 470432912,
+      "tokens": 1033890988,
+      "unique_tracks": 599502,
+      "unique_notes": 358829073,
+      "unique_tokens": 788614349,
+      "tokens_per_note": 2.19774374173746,
+      "supports_params": 157722869,
+      "vs_30m_target": 5.257428993333333
+    },
+    "all_pitched": {
+      "tracks": 5667671,
+      "notes": 1881303217,
+      "tokens": 5055140100,
+      "unique_tracks": 4454957,
+      "unique_notes": 1508113336,
+      "unique_tokens": 4052363346,
+      "tokens_per_note": 2.6870416498361833,
+      "supports_params": 810472669,
+      "vs_30m_target": 27.01575564
+    },
+    "target_unique_tokens_30m": 150000000
+  }
+}
