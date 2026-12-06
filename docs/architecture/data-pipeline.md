@@ -1,5 +1,32 @@
 # Data extraction pipeline
 
+## Phase 3 source: GigaMIDI (in progress)
+
+Phase 3 replaces Lakh Clean with **GigaMIDI v2.0.0**. The new pipeline is being built in
+`src/data_prep/`, one stage per Phase 3A task:
+
+```
+Hugging Face Metacreation/GigaMIDI @ 5de331cc (gated, CC BY-NC 4.0)
+   │  scripts/fetch-gigamidi.sh → src/data_prep/fetch.py   (resumable, size/sha256-verified)
+   ▼
+data/raw/gigamidi/v2.0.0/{train,validation,test}/*.parquet   one row per file: MIDI bytes + metadata
+data/raw/gigamidi/Final-Metadata-Extended-GigaMIDI-Dataset-updated.csv
+data/raw/gigamidi/fetch.json                                  revision + verified file list
+   │  scripts/build-manifest.sh → src/data_prep/manifest.py   (symusic in worker processes)
+   ▼
+data/manifest/gigamidi-v2.0.0/<split>/<shard>.parquet        one row per track: claimed / measured facts, hashes, status
+data/manifest/gigamidi-v2.0.0/<split>/<shard>.done.json      marker: counts by status, settings
+data/manifest/gigamidi-v2.0.0/summary.json                   last run: throughput, peak memory
+   │  scripts/data-report.sh → src/data_prep/report.py → docs/data/report-v0.{md,json}
+   │
+   (3B labels, 3C dedup + song-level split + corpora, then tokenization as below)
+```
+
+What the source contains is in [../data/gigamidi.md](../data/gigamidi.md). The rest of this page
+describes the Lakh Clean pipeline, which built every corpus up to Phase 2.
+
+## Lakh Clean pipeline (Phase 1–2)
+
 ```
 Lakh MIDI Clean (data/music/<Artist>/*.mid)
    │  midi_extractor.py   (music21: partitionByInstrument, keep parts named *guitar*/*gtr*)
@@ -13,7 +40,7 @@ data/midi/<Artist>_<Song>_<Part>.mid       one file per guitar part
 train.py → RandomGuitarSeqDataset (random block_size windows)
 ```
 
-## 1. Source and artist selection
+### 1. Source and artist selection
 
 The raw data is the **Lakh MIDI Dataset "Clean"** repack: 2,197 artist folders and 17k
 `.mid` files, about 811 MB, in `data/music/`. You have to download it manually; no script
@@ -28,7 +55,7 @@ Two lists decide which artists are used:
 The extractor keeps the intersection of the two lists. Artist names that contain commas
 (Earth, Wind & Fire; CSNY; ELP) get split by `csv.reader` and silently dropped.
 
-## 2. Guitar extraction (`src/utils/midi_extractor.py`)
+### 2. Guitar extraction (`src/utils/midi_extractor.py`)
 
 The extractor works in four steps:
 
@@ -45,14 +72,15 @@ The extractor also handles batching and resuming:
 - `--artist-offset N --artist-limit M` or `--artist-name X` choose which artists to process.
 - `--resume` and `--clean-output` control what happens to existing output.
 - Progress is logged per song to `data/logs/midi_extraction_log.csv`.
-- `scripts/stats.sh` holds grep and awk one-liners for summarising that log.
+- The log was summarised by `scripts/stats.sh`, now removed (#19). GigaMIDI is reported by
+  `scripts/data-report.sh` instead.
 
 `midi_extractor.py` must be run from `src/utils`, because `DATA_PATH = Path("../../data")`.
 
 **Full run (2025-11-28, Linux box):** 143 artists produced **8,410** guitar MIDIs. The Beatles
 alone account for 16k log rows, so the corpus is skewed toward them.
 
-## 3. Tokenization (`src/utils/tokenizer.py`)
+### 3. Tokenization (`src/utils/tokenizer.py`)
 
 The tokenizer is miditok **REMI**, built with
 `TokenizerConfig(num_velocities=16, use_chords=True, use_programs=True, use_rests=True)`.
@@ -83,7 +111,7 @@ drums, 4.2×.
 The special tokens are `PAD`, `BOS`, `EOS` and `MASK` (ids 0–3). **None of them is inserted**,
 so the token files carry no song-boundary signal.
 
-## 4. Augmentation
+### 4. Augmentation
 
 The pipeline calls `miditok.data_augmentation.augment_dataset` on `train-midi/` only. It uses
 these offsets:
@@ -96,7 +124,7 @@ With `all_offset_combinations=False`, each copy varies one dimension at a time. 
 that leave the guitar's range are dropped. Copies are named with a suffix:
 `#p12`, `#v-4`, `#d10080` (the duration suffix is in ticks, at 10080 ticks per beat).
 
-## 5. Splits
+### 5. Splits
 
 The split is **per track, not per song**. Songs often have 2–5 guitar parts, for example
 `November_Rain.1…4` and `November_Rain_CLEAN_GTR`, so different parts of the same song land on
@@ -114,7 +142,7 @@ content fingerprints of the val set, train set and tokenizer, plus the `corpus.j
 losses are comparable only between runs with the same `val_set`. `--resume` refuses a checkpoint
 whose `val_set` differs from the current corpus.
 
-## 6. Datasets (`src/utils/data/`)
+### 6. Datasets (`src/utils/data/`)
 
 **`RandomGuitarSeqDataset`** (the default) works like this:
 
@@ -128,7 +156,7 @@ These are the "random contiguous span" sampling ideas from GPT-3 and Megatron.
 
 **`GuitarDataset`** produces deterministic sliding windows with stride `block_size // 2`.
 
-## Corpus sizes
+### Corpus sizes
 
 | Snapshot | Where | Artists | Source tracks | Train files (aug) | Val files | Train tokens | Val tokens | Vocab |
 |---|---|---|---|---|---|---|---|---|
@@ -141,7 +169,7 @@ The local copy also has stale data. These items are leftovers from older pipelin
 - a `data/midi/` folder that is out of sync with the splits
 - 8 files that tokenize to 0 tokens
 
-## Reproducing from scratch
+### Reproducing from scratch
 
 The scripted way is `scripts/build-corpus.sh` (on the Studio: `scripts/lightning.sh build`). It
 runs steps 2 and 3 with the extractor in parallel artist batches. The manual steps:

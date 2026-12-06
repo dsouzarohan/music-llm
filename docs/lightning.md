@@ -65,6 +65,14 @@ Checkpoint retention keeps disk use small: `best.pt`, `last.pt` and `keep_last` 
 
 ## Gotchas
 
+- **Credits.** Machines bill the teamspace's credit balance, but credits belong to the org: an org
+  admin transfers them to the teamspace in the UI. The A100 80GB costs 5.68 credits/h. When the
+  teamspace runs dry, the Studio stops mid-job; the disk stays, so resume from `last.pt`.
+- **The CLI hides `A100_80GB`.** Its `--machine` list only has `A100`, which can be the 40 or 80 GB
+  card. `lightning.sh start/switch` go through the SDK (`Studio.start` / `switch_machine`), which
+  accepts it. The SDK takes the teamspace and org separately (`pi-lightning`, `pi-y227c`).
+- **Auto-sleep** stops the Studio after 10 idle minutes. A training job on the GPU keeps it awake.
+
 - **The disk restores in the background after a start or switch.** Files show up over several
   minutes: right after a switch, `.venv` had 25k of its 41k files and `import torch` failed. `setup`
   waits until imports work and the corpus counts are complete before anything runs.
@@ -74,9 +82,10 @@ Checkpoint retention keeps disk use small: `best.pt`, `last.pt` and `keep_last` 
   builds the venv on a uv-managed Python, which ships the headers.
 - **Don't download `tokenized/` from Drive's web UI.** Zipping 20k small files never finished.
   Rebuilding from the raw MIDIs on the Studio is faster.
-- **The CLI hides `A100_80GB`** (its `--machine` list only has `A100`, which can be either the 40 or
-  80 GB card). `lightning.sh start/switch` go through the SDK (`Studio.start` / `switch_machine`),
-  which accepts it.
+- **Don't run `setup` with `STUDIO_DATA` set while a job runs.** `setup` re-points the repo's `data`
+  link, and the running job loses its files.
+- **`pkill -f <pattern>` over SSH kills its own shell** when the pattern appears in the command
+  line. Bracket a character (`pkill -f '[s]rc.utils.train'`) or loop over pids.
 - **The repo is cloned over https**, pull only. Commit and push from the Mac.
 - **Parts of the CLI were down** on 2026-11-29 ("temporarily unavailable" for `studio list` and
   `auth whoami`), but `studio start/switch/stop` and SSH worked. Studios need `--name` and

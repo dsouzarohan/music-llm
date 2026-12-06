@@ -28,15 +28,15 @@ order.
 ## Data
 
 8. **Train/val leakage.** The split is per track, so different guitar parts of one song land in
-   both sets (`tokenizer.py:51-79`).
+   both sets (`tokenizer.py:51-79`). Measured on the rebuilt corpus in #30: ~82% of val files.
 9. **Fixed for the split** (PR #5, Phase 2: `--seed`, sorted file list). **Unseeded split.** `tokenizer.py` deletes and rebuilds `splits/`, `train-midi/`,
    `val-midi/`, `augmented/` and `tokenized/` **at import time**, with an unseeded shuffle.
 10. **Fixed** (PR #4). **Val windows are random every epoch** (400 samples), so val loss is noisy.
 11. **Artists with commas in their names are dropped** by `csv.reader`
     (`midi_extractor.py:46-68`).
-12. **`midi_extractor.py:195`:** `song_file=-midi_file_name` is a unary minus on a str, which
+12. **Fixed** (PR #5, Phase 2). **`midi_extractor.py:195`:** `song_file=-midi_file_name` is a unary minus on a str, which
     raises TypeError.
-13. **Log block indented inside the `for part` loop** (`midi_extractor.py:235-248`). It logs one
+13. **Fixed** (PR #5, Phase 2: one row per song, after all parts). **Log block indented inside the `for part` loop** (`midi_extractor.py:235-248`). It logs one
     row per part, and can log `no_guitar_tracks_error` before a later guitar part is found.
 14. **Fixed** (PR #5, Phase 2: `DONE_STATUSES`). **Resume checks the wrong status.** It looks for `"no_guitar_tracks"`, but the code writes
     `"no_guitar_tracks_error"`, so no-guitar songs are retried on every resume.
@@ -51,7 +51,8 @@ order.
 18. **Fixed for `train.py`** (PR #4; `tokenizer.py` and `midi_extractor.py` remain, Phase 3). **Wrong default paths.** The defaults `../../data` (`train.py:44,48`, `tokenizer.py:15`,
     `midi_extractor.py:14`) assume cwd is `src/utils`. That conflicts with the `src.*` imports,
     which need cwd to be the repo root. Always pass `--data_root data --checkpoint_dir data/checkpoints`.
-19. **`scripts/stats.sh` is not runnable.** It has no shebang, uses Jupyter `!python`, contains
+19. **Fixed** (Phase 3A T4): `scripts/stats.sh` removed, replaced by `scripts/data-report.sh`.
+    **`scripts/stats.sh` is not runnable.** It has no shebang, uses Jupyter `!python`, contains
     hardcoded `/home/piffs/...` paths, and passes `--vocab_size 3500` while the local tokenizer
     has 3000.
 20. **Fixed** (PR #4). **Unused folder paths** in `train.py:78-85`, including the `train_midi` vs `train-midi`
