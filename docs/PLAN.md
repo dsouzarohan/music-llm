@@ -101,8 +101,12 @@ Error recovery, each with a test:
 
 ### T3. POCs and failure drills (Mac, then Linux box)
 
-**Status:** in progress. The Mac POC and all five drills pass (journal 2026-12-06). The Linux box step and
-the full-run decision are left.
+**Status:** done (2026-12-06). The Mac POC and all five drills pass (journal 2026-12-06).
+
+**Linux box step dropped, full run on the Mac:** one shard runs at ~13,600 files/s on the Mac
+(11 workers), so the full set takes ~3 min where the data already is. The Linux box would need
+setup, an HF login and a 10 GB download to show the same thing. CI's Ubuntu run already covers the
+Linux-specific parts (spawned workers, `flock`).
 
 - Mac: one shard, end to end. Check the numbers by hand on a few songs you know.
 - Linux box: setup with `scripts/setup.sh`, then ~10% of GigaMIDI. Measure files/s, memory per
@@ -114,7 +118,7 @@ the full-run decision are left.
 
 **Acceptance:**
 - [x] Every drill recovers without a manual cleanup step.
-- [ ] Throughput and full-run estimate recorded in the journal.
+- [x] Throughput and full-run estimate recorded in the journal.
 
 ### T4. Full manifest and data report v0
 

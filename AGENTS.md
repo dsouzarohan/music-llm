@@ -82,6 +82,7 @@ src/utils/hyperparameters.py              default hparams (CLI defaults for trai
 configs/*.toml                            run specs (smoke, colab-186m-jan2026, ablation-30m-*, t6-*)
 src/data_prep/fetch.py                    GigaMIDI download at a pinned revision + verification
 src/data_prep/manifest.py                 GigaMIDI -> per-track manifest (symusic in isolated workers, resumable)
+src/data_prep/README.md                   data prep steps and what every manifest column means
 src/utils/midi_extractor.py               Lakh MIDI -> per-guitar-track .mid (music21)
 src/utils/tokenizer.py                    split -> augment -> train BPE -> tokenize to JSON
 src/utils/data/random_guitar_seq_dataset.py   default dataset: random windows
