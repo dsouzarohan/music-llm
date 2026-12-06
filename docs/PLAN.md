@@ -1,6 +1,6 @@
 # Plan: Phase 3A, Know GigaMIDI
 
-**Story status: ready** (planned 2026-12-05). Branch `feat/phase-3-data`, ships as one PR.
+**Story status: done, in review** (planned 2026-12-05, tasks done 2026-12-06). Branch `feat/phase-3-data`, ships as one PR.
 Phase 3 is split into stories 3A–3D (`docs/ROADMAP.md`); this is the first. Phase 2's plan is in
 git history (PR #5, `a14392b`; results in `docs/journal/2026-12-03.md`).
 
@@ -122,7 +122,7 @@ Linux-specific parts (spawned workers, `flock`).
 
 ### T4. Full manifest and data report v0
 
-**Status:** in progress. The manifest and report v0 are done. Copying to the Studio and Drive is left (owner's call).
+**Status:** done (2026-12-06).
 
 - Run the manifest on all of GigaMIDI.
 - `src/data_prep/report.py` (`scripts/data-report.sh`), writing Markdown + JSON:
@@ -135,8 +135,14 @@ Linux-specific parts (spawned workers, `flock`).
     exact dedup;
   - the Chinchilla check: estimated unique tokens vs ~150M unique for 30M params.
 - The report replaces `scripts/stats.sh` (#19).
-- Copy the manifest and report to the Studio and Drive. The manifest gets a version id (hash
-  of revision + code version + settings) recorded in the report.
+- ~~Copy the manifest and report to the Studio and Drive.~~ Dropped (owner, 2026-12-06): everything
+  is reproducible, so nothing is copied. The Studio runs `fetch-gigamidi.sh` and
+  `build-manifest.sh` itself when it needs them, on its persistent storage. The report is in git.
+  The manifest gets a version id (hash of revision + code version + settings) recorded in the
+  report. A rebuild elsewhere counts as the same manifest when its report shows the same version id
+  and the same counts. Dependencies are pinned by `uv.lock`. What isn't reproducible gets backed up
+  when it exists: 3B's hand and TypeSafe labels go to Drive, and 3C's tokenized corpus goes to the
+  Studio.
 
 **Acceptance:**
 - [x] Full manifest, with fewer than ~1% of files in `timeout` / `crash` (otherwise investigate). 0 of
@@ -146,11 +152,11 @@ Linux-specific parts (spawned workers, `flock`).
 
 ## Open questions
 
-- Where does the full manifest live long-term: Linux box as primary, Studio and Drive as
-  copies? Decide after T3.
-- Size limits for `too_large`: T1 found 31 files over 100k notes and 1 over 500k (max 1.49M). Pick
-  one of those in T2.
-- Keep the raw Parquet on the Studio too, or only the manifest and later corpora?
+- ~~Where does the full manifest live long-term?~~ Nowhere in particular: it's rebuilt from the
+  pinned revision wherever it's needed (the Studio from now on). See T4.
+- ~~Size limits for `too_large`?~~ Kept at 16 MB / 500k notes: 1 file of 2.1M is over.
+- ~~Keep the raw Parquet on the Studio?~~ Yes, fetched there when 3C needs it. Extraction reads
+  MIDI from it.
 
 ## Out of scope (later stories)
 
