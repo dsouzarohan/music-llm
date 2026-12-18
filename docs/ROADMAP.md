@@ -1,8 +1,17 @@
 # Roadmap
 
-The long-term plan, split into phases. Each phase is one workstream, and the phase in
-progress becomes `docs/PLAN.md` as a story with tasks. Background research is in
-`docs/architecture/scaling.md` and the "Scaling music-llm" notes (link in `docs/README.md`).
+The long-term plan, split into phases. Each phase is one workstream. There are two tracks that
+move forward side by side:
+- The **ML track** is phases 1–6. Its story in progress is `docs/PLAN.md`.
+- The **systems track** is phase 7. Its story in progress is `docs/PLAN-systems.md`.
+
+The owner alternates between the two. Each section below lists where one track waits on the
+other.
+
+Background research:
+- ML track: `docs/architecture/scaling.md` and the "Scaling music-llm" notes (link in
+  `docs/README.md`).
+- Systems track: `docs/research/inference-engineering.md`.
 
 **Direction:** take the project through the full modern LLM stack, from pre-training through
 SFT and preference tuning to RL, applied to expressive guitar. NotaGen (pretrain → SFT →
@@ -16,7 +25,7 @@ CLaMP-DPO) is the reference recipe. The current bottleneck is data, not compute.
 | 4 | Guitar tokenizer | planned |
 | 5 | Transfer and SFT | planned |
 | 6 | Preference tuning and RL | planned |
-| 7 | Performance and kernels | parallel track, after 4 |
+| 7 | Inference and systems (systems track) | **next**: S1 Measure and fast decode (`docs/PLAN-systems.md`) |
 
 ## 1. Foundations
 
@@ -105,6 +114,13 @@ Represent what makes guitar sound like guitar.
   following Moonbeam.
 - Before it: the Phase 2 T5 probe, splitting RoPE q/k energy by frequency band per token type.
 - Prototype in Python. Port the hot path to Rust (PyO3 + maturin) once the format is stable.
+- **Retrain bundle.** The new tokenizer makes new checkpoints anyway, so model changes that
+  would otherwise invalidate checkpoints go in here:
+  - Turn off biases on the Linear layers (`bias=False`). A checkpoint then converts to a stock
+    `Qwen3ForCausalLM`, which systems story S8 needs.
+  - An end-of-piece token, so generation can stop on its own (S4).
+  - Optional 30M ablations: GQA, which shrinks the KV cache for large-batch rollouts, and
+    multi-token prediction.
 
 **Exit:** a tokenizer whose encode → decode round trip keeps bends and techniques, and a model
 trained on it.
@@ -119,6 +135,10 @@ Turn the base model into a guitar model you can steer.
   primed with 1–2 bars.
 - Evals: symbolic statistics (pitch-class entropy, scale consistency, polyphony, empty bars,
   groove, playability) and Fréchet Music Distance.
+- Uses from the systems track:
+  - Whole-song generation past 2048 tokens uses S1's long-generation fix.
+  - Eval sampling (K samples per prompt) runs on the S4 batched engine.
+  - The eval suite is also the quality gate for approximate inference methods (S2, S5).
 
 **Exit:** a controllable guitar model, and an eval suite that runs on every checkpoint.
 
@@ -130,19 +150,59 @@ Optimise for music that is good, not just likely.
 - DPO on chosen/rejected pairs.
 - GRPO with verifiable rewards (in-key ratio, fretboard playability, rhythmic consistency)
   plus a KL penalty. Watch for reward hacking.
+- Uses from the systems track:
+  - GRPO rollouts (G samples per prompt) run on the S4 batched engine, with prompt fan-out and
+    log-probs that match training numerics.
+  - The A/B page sits on the S6 server, serving two models side by side.
 
 **Exit:** blind A/B listening prefers the tuned model over the SFT model.
 
 **Learn:** the DPO derivation, GRPO advantages, reward design.
 
-## 7. Performance and kernels
+## 7. Inference and systems (systems track)
 
-A parallel track, once the architecture has settled after phase 4.
+Make this project a first-principles lab for inference engineering, GPU programming and ML
+systems, using our own model and engine.
 
-- Profile first.
-- PyTorch FlexAttention for attention variants.
-- Hand-written Triton kernels for model-specific fused ops.
-- CUDA in C++ or Rust (NVIDIA CUDA Rust: cuda-oxide / cutile-rs, Linux only) for learning,
-  e.g. a tiled relative-attention kernel.
+**Principles:**
+- Measure first.
+- Keep a reference path for correctness.
+- Write a naive version before an optimised one, and use libraries as baselines, not black
+  boxes.
+- Label simulated results as simulated.
+- Most of this runs free on the RTX 5070 Ti (sm_120, 16 GB). Write and debug on the Mac. Rent
+  cloud GPUs only where a story says so.
 
-**Exit:** a measured speedup on the phase-4 model.
+The full topic map is in `docs/research/inference-engineering.md`.
+
+**Why it starts now.** Decode today is limited by per-step overhead (~3,000 eager ops per step),
+not by memory bandwidth or compute, by about 100×. The first two stories don't depend on the
+architecture, so they don't wait for phase 4.
+
+| Story | What | Needs first | Feeds |
+|---|---|---|---|
+| **S1** Measure and fast decode | Benchmark harness, roofline numbers and inference profiler; cheap fixes; static KV cache + compiled decode + CUDA Graphs; long generation past 2048 tokens | — | everything below; phase 5 |
+| **S2** Decoding research | Acceptance-rate map (30M drafts for 144M, and drafting from the song's own earlier bars, by REMI token type); a speculative-decoding loop with an exactness test; grammar-constrained decoding; early-exit probe | S1 | — |
+| **S3** Kernels I | Triton / CUDA C++ / cuda-oxide ladder: elementwise, fused SwiGLU, RMSNorm, reductions, online softmax, fused QK-norm + RoPE | S1 harness | S7 |
+| **S4** Batched engine v0 | Slot-based continuous batching, prompt fan-out, stop by bar count or end-of-piece token, workload generator | S1 | phase 5 evals, phase 6 GRPO |
+| **S5** Quantization | Fake-quant harness, int8/int4 by hand, fused dequant matmul, GPTQ, AWQ-lite, KV cache quantization, FP8 on the 5070 Ti; damage scored with the eval suite | S1, phase 5 eval suite | — |
+| **S6** Paged KV, scheduler, server | Block manager with refcounts, chunked prefill, preemption, prefix cache (hash chain, then radix tree), FastAPI + streaming, admission control, Prometheus/NVML metrics | S4 | phase 6 A/B page |
+| **S7** Kernels II | SGEMM ladder up to tensor cores, FlashAttention fwd/bwd, FlexAttention variants, tiled Huang attention, decode kernels, fused dequant GEMV | S3 | — |
+| **S8** Frameworks and scale-up | Convert to Qwen3; nano-vllm, vLLM and llama.cpp as baselines; random-weight 1–3B configs to see big-model behaviour on the same engine | phase 4 retrain (`bias=False`) | — |
+| **S9** Distributed | Alpha-beta collectives simulator; tensor/pipeline parallelism on gloo on the Mac (correctness only); optional ~1 h on 2× L4 for real NCCL numbers | — | — |
+
+**Backlog, picked up when curious:** multi-LoRA batching, MoE, a routing/autoscaling
+simulator, and an H100 session for TMA/wgmma/FA3.
+
+**Ordering:**
+- S1 comes first.
+- S4 must land before phase 5's eval sampling.
+- S6 must land before phase 6's A/B page.
+- S8 waits for the phase 4 retrain.
+- Everything else floats.
+
+**Exit:** none overall; each story has its own. The track runs for the life of the project.
+
+**Learn:** roofline and overhead-bound vs bandwidth-bound vs compute-bound; prefill vs decode;
+CUDA Graphs; KV cache memory; batching and scheduling; FlashAttention; quantization;
+speculative decoding.

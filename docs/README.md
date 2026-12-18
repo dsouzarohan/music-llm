@@ -1,14 +1,15 @@
 # docs
 
-Index of everything under `docs/`. Start with `PLAN.md` for the work in progress.
+Index of everything under `docs/`. Start with the plan for the track you're working on.
 
 ## Planning
 
 | File | What it holds |
 |---|---|
-| [PLAN.md](PLAN.md) | The current story: the roadmap phase in progress, broken into tasks with acceptance criteria |
-| [ROADMAP.md](ROADMAP.md) | Long-term phases (workstreams), their goals and exit criteria |
-| [known-issues.md](known-issues.md) | Numbered bugs and gaps with file:line. Tasks in `PLAN.md` refer to them by number. |
+| [PLAN.md](PLAN.md) | ML track: the story in progress, broken into tasks with acceptance criteria |
+| [PLAN-systems.md](PLAN-systems.md) | Systems track (inference, kernels, serving): the story in progress, same format |
+| [ROADMAP.md](ROADMAP.md) | Long-term phases of both tracks, their goals, exit criteria and cross-track dependencies |
+| [known-issues.md](known-issues.md) | Numbered bugs and gaps with file:line. Tasks in either plan refer to them by number. |
 
 ## Architecture
 
@@ -34,6 +35,7 @@ How the system works today. Update these when the code changes.
 | File | What it holds |
 |---|---|
 | [references.md](references.md) | Papers, datasets, repos and docs the project uses or plans to use |
+| [research/inference-engineering.md](research/inference-engineering.md) | Inference/GPU/systems topics mapped onto this codebase: model numbers, status by area, learning clusters, reading list (Dec 2026) |
 | [journal/](journal/README.md) | Dated project log from Apr 2025 onward (migrated from Notion) |
 | [learnings/](learnings/README.md) | Plain-language notes on concepts met along the way (RoPE, KV cache, MIDI), one file each |
 
