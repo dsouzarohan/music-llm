@@ -37,8 +37,9 @@ diffs readable.
   - When a story is done, the next story of the same track becomes the new plan file.
   - **One plan ships as one PR**, so each track has at most one open story branch. Commit task
     by task on one branch, keep the PR open until the whole story is done (including any cloud
-    run whose results the plan records), then squash-merge. The PR title is the squash commit, so write it as a Conventional Commit.
-    `master` only accepts squash merges, and the `verify` check must pass.
+    run whose results the plan records), then squash-merge. The PR title is the squash commit,
+    so write it as a Conventional Commit. `master` only accepts squash merges, and the `verify`
+    check must pass.
   - Size tasks so a story has a handful of them, not dozens. Group related work into one task,
     and keep check-ins with the owner to real decisions: the owner wants to move fast.
 - **`docs/known-issues.md`** lists bugs with file:line. Tasks reference issues by number.
