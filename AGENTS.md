@@ -1,7 +1,8 @@
 # AGENTS.md
 
-Guide for coding agents working in this repo. Read this first. Then read `docs/PLAN.md` for
-the current work, and `docs/README.md` for the full docs index.
+Guide for coding agents working in this repo. Read this first. Then read the plan for the track
+you're working on (`docs/PLAN.md` or `docs/PLAN-systems.md`, see below), and `docs/README.md`
+for the full docs index.
 
 ## What this is
 
@@ -18,15 +19,25 @@ diffs readable.
 
 ## How work is organised
 
-- **`docs/ROADMAP.md`** holds the long-term phases, one workstream each.
-- **`docs/PLAN.md`** is the phase in progress, written as one story with numbered tasks.
+- **`docs/ROADMAP.md`** holds the long-term phases, one workstream each, in two tracks that
+  move forward side by side:
+  - the **ML track** (phases 1–6: data, tokenizer, training, SFT, RL), mostly on the Lightning
+    Studio;
+  - the **systems track** (phase 7: inference engineering, kernels, serving), mostly on the
+    local RTX 5070 Ti.
+
+  The owner switches between them: a few tasks on one, then the other, keeping both moving in
+  roadmap order. The roadmap names the few points where one track waits on the other.
+- **Each track has one plan file**: `docs/PLAN.md` for the ML track, `docs/PLAN-systems.md` for
+  the systems track. Each holds that track's story in progress, written as numbered tasks.
+  Work in the plan for the track you were asked about; don't edit the other track's plan.
   - Work tasks in order unless the plan says otherwise.
   - Tick the acceptance criteria as they're met.
   - Set the task's status when it's done.
-  - When the story is done, the next roadmap phase becomes the new `PLAN.md`.
-  - **One PLAN ships as one PR.** Commit task by task on one branch, keep the PR open until
-    the whole story is done (including any cloud run whose results the plan records), then
-    squash-merge. The PR title is the squash commit, so write it as a Conventional Commit.
+  - When a story is done, the next story of the same track becomes the new plan file.
+  - **One plan ships as one PR**, so each track has at most one open story branch. Commit task
+    by task on one branch, keep the PR open until the whole story is done (including any cloud
+    run whose results the plan records), then squash-merge. The PR title is the squash commit, so write it as a Conventional Commit.
     `master` only accepts squash merges, and the `verify` check must pass.
   - Size tasks so a story has a handful of them, not dozens. Group related work into one task,
     and keep check-ins with the owner to real decisions: the owner wants to move fast.
