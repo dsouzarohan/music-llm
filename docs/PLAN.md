@@ -1,6 +1,7 @@
 # Plan: Phase 3A, Know GigaMIDI
 
-**Story status: done, in review** (planned 2026-12-05, tasks done 2026-12-06). Branch `feat/phase-3-data`, ships as one PR.
+**Story status: done, merged** (planned 2026-12-05, merged 2026-12-06 as PR #6, `373ae81`). Next on
+this track: 3B, see `docs/CONTEXT.md`.
 Phase 3 is split into stories 3A–3D (`docs/ROADMAP.md`); this is the first. Phase 2's plan is in
 git history (PR #5, `a14392b`; results in `docs/journal/2026-12-03.md`).
 
@@ -148,7 +149,7 @@ Linux-specific parts (spawned workers, `flock`).
 - [x] Full manifest, with fewer than ~1% of files in `timeout` / `crash` (otherwise investigate). 0 of
       2,136,218; manifest version `3181cb11032c`
       (rebuilt after the code review's fixes).
-- [ ] Data report v0 committed to `docs/data/`, numbers in the journal.
+- [x] Data report v0 committed to `docs/data/`, numbers in the journal.
 - [x] #19 marked fixed.
 
 ## Open questions
