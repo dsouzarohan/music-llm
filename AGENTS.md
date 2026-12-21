@@ -1,8 +1,8 @@
 # AGENTS.md
 
-Guide for coding agents working in this repo. Read this first. Then read the plan for the track
-you're working on (`docs/PLAN.md` or `docs/PLAN-systems.md`, see below), and `docs/README.md`
-for the full docs index.
+Guide for coding agents working in this repo. Read this first. Then read `docs/CONTEXT.md` for
+where each track stands, the plan for the track you're working on (`docs/PLAN.md` or
+`docs/PLAN-systems.md`, see below), and `docs/README.md` for the full docs index.
 
 ## What this is
 

@@ -6,6 +6,7 @@ Index of everything under `docs/`. Start with the plan for the track you're work
 
 | File | What it holds |
 |---|---|
+| [CONTEXT.md](CONTEXT.md) | Handoff note: what's merged, what's next on each track, what lives outside git, new-machine setup |
 | [PLAN.md](PLAN.md) | ML track: the story in progress, broken into tasks with acceptance criteria |
 | [PLAN-systems.md](PLAN-systems.md) | Systems track (inference, kernels, serving): the story in progress, same format |
 | [ROADMAP.md](ROADMAP.md) | Long-term phases of both tracks, their goals, exit criteria and cross-track dependencies |
